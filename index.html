@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Park Pass">
+<meta name="theme-color" content="#24453a">
+<link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAAFIUlEQVR4Xu3dMa5TRxTG8fuibICagoYgpQ1dIkpo2Eq2gBB7YCmhSYtSJhugiMIG2AJClpAV29dzZs45c765/1+Ryr72Y/7+bJ7eCw9PX/66Adf8wB8LbiEOEAfsWA6wHLBjOcBywI7lAMsBO5YDLAfsWA6wHLBjOcBywI7lAMsBO5YDLAfsWA6wHLBjOcBywI7lAMsBO5YDLAfsWA6wHLD70X4XjPrn7fPLS/zy7u/R63p74H/BkOZqE5UrIY4MjVmcqzAkfCAN11HGtnXeyxdxxOor42Tkvi6II9D46Y5fYQRxRPE6V6/rdCCOEL4n6nu1dsSBm4jDX8QLPeKadxEHWA7YsRzO4vY/7sq3EAeIA3YsB1gO2LEcYDlgx3I4i/shnbgr81dZmLEcYDkSRex/xDXvYjnAcuTyfaH7Xq3dgsvx6c+/2r/+OF4n6nWdDqvFcSpjmT4mlrFty8VRzcjpjtzXxVLLcT4YRcZj2zrPeHoZ27bQL1J/ePHofy+XDy8evf74xeU1NOh00o0/rVMhi5N1flf26lT89Oq3wXONwG/Zp9p5E6nZh4SlPnPA1wpx7H/2rPPJVI58HC1n33IbXJKPA3G042ifhPZb4jvhOC6/sbHPensIx/HszR+m87PeHqpx9L1N9N3rsFTjQALJOEYGYOS+R6MXx/jpjl/hIPTiQBqxOLxe9F7XWZtSHL7fqPC92pKU4vD9RoXv1ZYkE0fEG0HENVeiEUfcW0DclRegEUfcW0DclRcg8DOkCS/uhJ9Dfv9k+/0/sWA0lkPd+yffvoLTf4VUjyNhNrYt6VHklI4jp4yTuMc6Hwyt8SgdxwIuaxDqo24ccS/lW9wf8VYHKn0UjcP9nBrNetyaisaxgP15kBiPinHMffm6PHrL2bfcZq6KcRxH8T7KxeHywh00+ByKH3m7WnEMnoqj7mdiLcN6+0y14lDXd9J990pQKI7uF2uQzOdTs48qcWSeRDvTs6p5wCOqxKFuvIzxK7grEYfpBZos87lV62N+HJl/+n3uPkPHQ3W81Lj5cagrdZy+Jsdx90VZxK3nGVFGxDX7TI4DVxXpY2YcKrNxcvlsQ48w9OKNpsWhVcZlHxUOL9q0OHDX9P7mxKE4G+fjkXZsaQ901YQ4dMs4ST6w5Ic7NyEOaf9+LvFvdOTIjkN9NqaYNR7ZcUibOBtT+kiNQ3o2JpYx5bNO6j8AKF3GMaUuh67pszFlPJLikJ6NImXk95ERB2X4SvtwmhEHRIXHwWxEyBmP2DgoI05CH7FxQFpgHMxGtOjxCIxDV6m/u+4L7SMqDt3ZECoj+jsfIXHoloFzIXHokpuN0PHwj0N3NkTLiOvDOQ7dMhbg/uHUOQ5d0rMRxDMO3dlYpgzf8fCMQ9QyZbh/+HCLQ3c21uO1Hz5x6Jax2Gz48olD1MJluIyHQxy6s7G28T5G49AtY+HZ+G6wj9E4RB2hjHFDcYjOxqHKGBmP/jhEyzig7j764xB1qNkY/PDRGYfobByzjG6dcUBOx5tLTxzMhihrH+Y4KEOaqQ9zHIr4qNHHFofobOBc+3gY4hAtg9m41NiHIQ5FlHFLSx+tcYjOBka0xqGI2dh3dzya4lCcDcposd/H/TgoY207fdyPA4f18Pj5z4f94rGP5cBNxAHigB3LAZYDdiwHWA7YsRxgOWDHcoDlgB3LAZYDdiwHWA7YsRxgOWDHcoDlgB3LAZYDdiwHWA7YsRxgOWDHcoDlgB3LAZYDdl8BCC5M/GIuUcwAAAAASUVORK5CYII=">
+<link rel="icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAAFIUlEQVR4Xu3dMa5TRxTG8fuibICagoYgpQ1dIkpo2Eq2gBB7YCmhSYtSJhugiMIG2AJClpAV29dzZs45c765/1+Ryr72Y/7+bJ7eCw9PX/66Adf8wB8LbiEOEAfsWA6wHLBjOcBywI7lAMsBO5YDLAfsWA6wHLBjOcBywI7lAMsBO5YDLAfsWA6wHLBjOcBywI7lAMsBO5YDLAfsWA6wHLD70X4XjPrn7fPLS/zy7u/R63p74H/BkOZqE5UrIY4MjVmcqzAkfCAN11HGtnXeyxdxxOor42Tkvi6II9D46Y5fYQRxRPE6V6/rdCCOEL4n6nu1dsSBm4jDX8QLPeKadxEHWA7YsRzO4vY/7sq3EAeIA3YsB1gO2LEcYDlgx3I4i/shnbgr81dZmLEcYDkSRex/xDXvYjnAcuTyfaH7Xq3dgsvx6c+/2r/+OF4n6nWdDqvFcSpjmT4mlrFty8VRzcjpjtzXxVLLcT4YRcZj2zrPeHoZ27bQL1J/ePHofy+XDy8evf74xeU1NOh00o0/rVMhi5N1flf26lT89Oq3wXONwG/Zp9p5E6nZh4SlPnPA1wpx7H/2rPPJVI58HC1n33IbXJKPA3G042ifhPZb4jvhOC6/sbHPensIx/HszR+m87PeHqpx9L1N9N3rsFTjQALJOEYGYOS+R6MXx/jpjl/hIPTiQBqxOLxe9F7XWZtSHL7fqPC92pKU4vD9RoXv1ZYkE0fEG0HENVeiEUfcW0DclRegEUfcW0DclRcg8DOkCS/uhJ9Dfv9k+/0/sWA0lkPd+yffvoLTf4VUjyNhNrYt6VHklI4jp4yTuMc6Hwyt8SgdxwIuaxDqo24ccS/lW9wf8VYHKn0UjcP9nBrNetyaisaxgP15kBiPinHMffm6PHrL2bfcZq6KcRxH8T7KxeHywh00+ByKH3m7WnEMnoqj7mdiLcN6+0y14lDXd9J990pQKI7uF2uQzOdTs48qcWSeRDvTs6p5wCOqxKFuvIzxK7grEYfpBZos87lV62N+HJl/+n3uPkPHQ3W81Lj5cagrdZy+Jsdx90VZxK3nGVFGxDX7TI4DVxXpY2YcKrNxcvlsQ48w9OKNpsWhVcZlHxUOL9q0OHDX9P7mxKE4G+fjkXZsaQ901YQ4dMs4ST6w5Ic7NyEOaf9+LvFvdOTIjkN9NqaYNR7ZcUibOBtT+kiNQ3o2JpYx5bNO6j8AKF3GMaUuh67pszFlPJLikJ6NImXk95ERB2X4SvtwmhEHRIXHwWxEyBmP2DgoI05CH7FxQFpgHMxGtOjxCIxDV6m/u+4L7SMqDt3ZECoj+jsfIXHoloFzIXHokpuN0PHwj0N3NkTLiOvDOQ7dMhbg/uHUOQ5d0rMRxDMO3dlYpgzf8fCMQ9QyZbh/+HCLQ3c21uO1Hz5x6Jax2Gz48olD1MJluIyHQxy6s7G28T5G49AtY+HZ+G6wj9E4RB2hjHFDcYjOxqHKGBmP/jhEyzig7j764xB1qNkY/PDRGYfobByzjG6dcUBOx5tLTxzMhihrH+Y4KEOaqQ9zHIr4qNHHFofobOBc+3gY4hAtg9m41NiHIQ5FlHFLSx+tcYjOBka0xqGI2dh3dzya4lCcDcposd/H/TgoY207fdyPA4f18Pj5z4f94rGP5cBNxAHigB3LAZYDdiwHWA7YsRxgOWDHcoDlgB3LAZYDdiwHWA7YsRxgOWDHcoDlgB3LAZYDdiwHWA7YsRxgOWDHcoDlgB3LAZYDdl8BCC5M/GIuUcwAAAAASUVORK5CYII=">
+<title>Park Pass</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{--pine:#24453a;--pine2:#1b3329;--sand:#d9824b;--bg:#f5f3ee;--card:#fff;--ink:#1d2320;--mute:#68716c;--line:#e2ded5;--ok:#2f7d4f}
+@media(prefers-color-scheme:dark){:root{--bg:#121714;--card:#1c231f;--ink:#e9ede9;--mute:#9aa49e;--line:#2c3530}}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif}
+header{background:var(--pine);color:#fff;padding:calc(env(safe-area-inset-top) + 10px) 16px 0;position:sticky;top:0;z-index:500}
+header h1{margin:0 0 8px;font-size:22px;letter-spacing:.2px}
+nav{display:flex;gap:4px;overflow-x:auto}
+nav button{flex:1;background:none;border:0;color:#cfe0d6;font:600 14px/1 inherit;padding:12px 6px;border-bottom:3px solid transparent;min-height:44px}
+nav button.on{color:#fff;border-color:var(--sand)}
+main{padding:14px 14px calc(env(safe-area-inset-bottom) + 30px);max-width:760px;margin:0 auto}
+.view{display:none}.view.on{display:block}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn{background:var(--pine);color:#fff;border:0;border-radius:10px;padding:11px 16px;font:600 15px inherit;min-height:44px;cursor:pointer}
+.btn.alt{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.btn.warn{background:#a33b2b}
+select,input,textarea{font:16px inherit;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);min-height:44px}
+textarea{width:100%;min-height:80px}
+.note{color:var(--mute);font-size:14px;margin:8px 0}
+.err{color:#b4412f;font-size:14px;margin:8px 0}
+.list{display:grid;gap:10px;margin-top:12px}
+.item{display:flex;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;cursor:pointer;align-items:center}
+.item img,.ph{width:72px;height:72px;border-radius:10px;object-fit:cover;flex:none;background:var(--line)}
+.ph{display:grid;place-items:center;color:var(--mute);font-size:12px}
+.item b{display:block;line-height:1.25}
+.item small{color:var(--mute)}
+.dist{margin-left:auto;text-align:right;white-space:nowrap;font-weight:600}
+.tag{display:inline-block;font-size:12px;font-weight:700;color:#fff;background:var(--ok);border-radius:99px;padding:1px 8px;margin-top:3px}
+.tag.ridb{background:var(--sand)}
+h2{font-size:18px;margin:22px 0 8px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;text-align:center}
+.stat b{display:block;font-size:26px;color:var(--pine)}
+@media(prefers-color-scheme:dark){.stat b{color:#8fd1aa}}
+.stat small{color:var(--mute);font-size:13px}
+#map{height:calc(100vh - 190px);min-height:360px;border-radius:14px;margin-top:10px}
+#sheet{position:fixed;inset:0;background:var(--bg);z-index:1000;overflow-y:auto;display:none;padding-bottom:calc(env(safe-area-inset-bottom) + 40px)}
+#sheet.on{display:block}
+.sheetbar{position:sticky;top:0;background:var(--pine);color:#fff;padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;display:flex;align-items:center;gap:10px;z-index:2}
+.sheetbar button{background:none;border:0;color:#fff;font:600 16px inherit;min-height:44px;padding:0 6px}
+.sheetbar span{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gal{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:6px;background:#000}
+.gal figure{margin:0;flex:0 0 100%;scroll-snap-align:start;position:relative}
+.gal img{width:100%;height:260px;object-fit:cover;display:block}
+.gal figcaption{position:absolute;bottom:0;left:0;right:0;color:#fff;font-size:13px;padding:6px 10px;background:linear-gradient(transparent,rgba(0,0,0,.7))}
+.sec{padding:0 16px;max-width:760px;margin:0 auto}
+.sec h1{font-size:26px;line-height:1.15;margin:16px 0 4px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:12px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips span{background:var(--card);border:1px solid var(--line);border-radius:99px;padding:3px 10px;font-size:13px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+td{padding:4px 0;border-bottom:1px solid var(--line)}td:last-child{text-align:right;white-space:nowrap}
+.todo{border-top:1px solid var(--line);padding:10px 0}.todo:first-child{border:0}
+a{color:var(--sand)}
+label{display:block;font-weight:600;margin:12px 0 4px}
+.full{width:100%}
+</style>
+</head>
+<body>
+<header>
+  <h1>Park Pass</h1>
+  <nav>
+    <button data-v="near" class="on">Nearby</button>
+    <button data-v="visited">Visited</button>
+    <button data-v="mapv">Map</button>
+    <button data-v="search">Search</button>
+    <button data-v="settings">Settings</button>
+  </nav>
+</header>
+<main>
+  <section id="near" class="view on">
+    <div class="row">
+      <select id="radius" aria-label="Radius">
+        <option value="25">25 mi</option><option value="50">50 mi</option><option value="100">100 mi</option><option value="200">200 mi</option><option value="400">400 mi</option>
+      </select>
+      <select id="filter" aria-label="Show">
+        <option value="all">All sites</option><option value="new">Not visited</option><option value="done">Visited</option>
+      </select>
+      <button class="btn" id="locate">Find near me</button>
+    </div>
+    <div id="nearMsg" class="note"></div>
+    <div id="nearList" class="list"></div>
+  </section>
+
+  <section id="visited" class="view">
+    <div class="stats" id="stats"></div>
+    <div id="visList" class="list"></div>
+    <h2>Backup</h2>
+    <p class="note">Your visits are saved on this phone. Export a backup now and then.</p>
+    <div class="row">
+      <button class="btn alt" id="exportBtn">Export visits</button>
+      <label class="btn alt" style="margin:0;font-weight:600">Import<input type="file" id="importFile" accept=".json,application/json" hidden></label>
+    </div>
+  </section>
+
+  <section id="mapv" class="view">
+    <div class="note">Green = visited · grey = Park Service sites · orange = other pass sites near you</div>
+    <div id="map"></div>
+  </section>
+
+  <section id="search" class="view">
+    <input id="q" class="full" type="search" placeholder="Search Park Service sites by name or state (e.g. Harpers, NM)">
+    <div id="searchList" class="list"></div>
+  </section>
+
+  <section id="settings" class="view">
+    <label for="npsKey">NPS API key</label>
+    <input id="npsKey" class="full" autocomplete="off" spellcheck="false">
+    <label for="ridbKey">Recreation.gov (RIDB) API key, optional</label>
+    <input id="ridbKey" class="full" autocomplete="off" spellcheck="false">
+    <p class="note">Adds BLM, Forest Service, Fish &amp; Wildlife, Reclamation and Army Corps sites to Nearby. Get it by signing in at ridb.recreation.gov and opening your profile.</p>
+    <div class="row"><button class="btn" id="saveKeys">Save keys</button><button class="btn alt" id="refresh">Refresh park data</button></div>
+    <div id="setMsg" class="note"></div>
+  </section>
+</main>
+
+<div id="sheet"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const LS = {
+  get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d }catch(e){ return d } },
+  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); return true }catch(e){ return false } }
+};
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const strip = h => { if(!h) return ''; const d = new DOMParser().parseFromString(h, 'text/html'); return (d.body.textContent || '').replace(/\s+\n/g,'\n').trim(); };
+const today = () => { const t = new Date(); return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0'); };
+const fmtDate = s => { if(!s) return ''; const [y,m,d] = s.split('-').map(Number); return new Date(y, m-1, d).toLocaleDateString(undefined, {year:'numeric', month:'short', day:'numeric'}); };
+const miles = (a, b, c, d) => { const R = 3958.8, r = Math.PI/180; const x = Math.sin((c-a)*r/2)**2 + Math.cos(a*r)*Math.cos(c*r)*Math.sin((d-b)*r/2)**2; return 2*R*Math.asin(Math.sqrt(x)); };
+
+const BUILT_IN = {nps:'rwcKPfB9QFGbHcWGdGLMjBwKtG7fWbt6MNfbKzcQ', ridb:''};
+let keys = LS.get('keys', {nps:'', ridb:''});
+if(!keys.nps) keys.nps = BUILT_IN.nps;
+if(!keys.ridb) keys.ridb = BUILT_IN.ridb;
+let visits = LS.get('visits', {});
+let parks = LS.get('npsParks', null);
+let here = LS.get('lastLoc', null);
+let ridbNear = [];
+const byId = new Map();
+let map = null, mapLayer = null;
+
+$('#radius').value = String(LS.get('radius', 100));
+$('#npsKey').value = keys.nps || '';
+$('#ridbKey').value = keys.ridb || '';
+
+/* ---------- data ---------- */
+async function nps(path, params){
+  const u = 'https://developer.nps.gov/api/v1/' + path + '?' + new URLSearchParams({...params, api_key: keys.nps});
+  const r = await fetch(u);
+  if(!r.ok) throw new Error('Park Service data error ' + r.status);
+  return r.json();
+}
+async function loadParks(force){
+  if(!keys.nps) throw new Error('Add your NPS API key in Settings first.');
+  if(parks && !force && Date.now() - parks.t < 7*864e5) return;
+  $('#nearMsg').textContent = 'Downloading Park Service sites (first time takes a few seconds)…';
+  let all = [], start = 0, total = 1;
+  while(start < total){
+    const j = await nps('parks', {limit: 500, start});
+    total = +j.total || 0; all = all.concat(j.data || []); start += 500;
+    if(!j.data || !j.data.length) break;
+  }
+  const list = all.map(p => ({
+    id: 'nps:' + p.parkCode, src: 'nps', code: p.parkCode, name: p.fullName, kind: p.designation || 'Park Service site',
+    states: p.states, lat: parseFloat(p.latitude), lon: parseFloat(p.longitude), desc: p.description, url: p.url,
+    dir: p.directionsInfo, weather: p.weatherInfo,
+    imgs: (p.images || []).slice(0, 6).map(i => ({u: i.url, c: i.title || i.altText || ''})),
+    hours: (p.operatingHours || []).slice(0, 3).map(h => ({n: h.name, d: h.description, s: h.standardHours})),
+    acts: (p.activities || []).map(a => a.name)
+  }));
+  parks = {t: Date.now(), list};
+  if(!LS.set('npsParks', parks)) console.warn('Could not cache park list');
+}
+async function loadRidb(lat, lon, radius){
+  ridbNear = [];
+  if(!keys.ridb) return;
+  const u = 'https://ridb.recreation.gov/api/v1/recareas?' + new URLSearchParams({latitude: lat, longitude: lon, radius, limit: 50, full: 'true', apikey: keys.ridb});
+  const r = await fetch(u, {headers: {accept: 'application/json'}});
+  if(!r.ok) throw new Error('Recreation.gov error ' + r.status);
+  const j = await r.json();
+  ridbNear = (j.RECDATA || []).map(a => {
+    const org = (a.ORGANIZATION || [])[0] || {};
+    return {
+      id: 'ridb:' + a.RecAreaID, src: 'ridb', name: a.RecAreaName, kind: org.OrgName || 'Federal recreation area',
+      lat: parseFloat(a.RecAreaLatitude), lon: parseFloat(a.RecAreaLongitude), desc: strip(a.RecAreaDescription),
+      dir: strip(a.RecAreaDirections), phone: a.RecAreaPhone,
+      url: ((a.LINK || [])[0] || {}).URL || 'https://www.recreation.gov/search?q=' + encodeURIComponent(a.RecAreaName),
+      imgs: (a.MEDIA || []).filter(m => m.MediaType === 'Image' && m.URL).slice(0, 6).map(m => ({u: m.URL, c: m.Title || ''})),
+      acts: (a.ACTIVITY || []).map(x => x.ActivityName).filter(Boolean)
+    };
+  }).filter(a => a.lat && a.lon && !/National Park Service/i.test(a.kind));
+}
+
+/* ---------- rendering ---------- */
+function card(p){
+  byId.set(p.id, p);
+  const v = visits[p.id];
+  const img = p.imgs && p.imgs[0] ? '<img loading="lazy" src="'+esc(p.imgs[0].u)+'" alt="">' : (v && v.img ? '<img loading="lazy" src="'+esc(v.img)+'" alt="">' : '<div class="ph">No photo</div>');
+  const d = here && p.lat ? Math.round(miles(here.lat, here.lon, p.lat, p.lon)) + ' mi' : '';
+  return '<div class="item" data-id="'+esc(p.id)+'">'+img+'<div><b>'+esc(p.name)+'</b><small>'+esc(p.kind)+(p.states ? ' · '+esc(p.states.replace(/,/g, ', ')) : '')+'</small><br>'+
+    (v ? '<span class="tag">Visited '+esc(fmtDate(v.date))+'</span>' : (p.src === 'ridb' ? '<span class="tag ridb">Pass site</span>' : ''))+
+    '</div><div class="dist">'+d+'</div></div>';
+}
+function bindList(el){ el.onclick = e => { const it = e.target.closest('.item'); if(it) openDetail(it.dataset.id); }; }
+['#nearList', '#visList', '#searchList'].forEach(s => bindList($(s)));
+
+function renderNear(){
+  if(!here || !parks){ $('#nearList').innerHTML = ''; return; }
+  const rad = +$('#radius').value, f = $('#filter').value;
+  let list = parks.list.filter(p => p.lat && miles(here.lat, here.lon, p.lat, p.lon) <= rad).concat(ridbNear.filter(p => miles(here.lat, here.lon, p.lat, p.lon) <= rad));
+  if(f === 'new') list = list.filter(p => !visits[p.id]);
+  if(f === 'done') list = list.filter(p => visits[p.id]);
+  list.sort((a, b) => miles(here.lat, here.lon, a.lat, a.lon) - miles(here.lat, here.lon, b.lat, b.lon));
+  $('#nearList').innerHTML = list.length ? list.map(card).join('') : '<p class="note">No sites within '+rad+' miles. Try a bigger radius.</p>';
+}
+
+async function locate(){
+  const msg = $('#nearMsg'); msg.className = 'note';
+  try{
+    await loadParks(false);
+    msg.textContent = 'Getting your location…';
+    const pos = await new Promise((res, rej) => navigator.geolocation.getCurrentPosition(res, rej, {enableHighAccuracy: false, timeout: 15000, maximumAge: 120000}));
+    here = {lat: pos.coords.latitude, lon: pos.coords.longitude, t: Date.now()};
+    LS.set('lastLoc', here);
+    const rad = +$('#radius').value;
+    msg.textContent = keys.ridb ? 'Checking Recreation.gov for BLM, Forest Service and other sites…' : '';
+    renderNear();
+    if(keys.ridb){
+      try{ await loadRidb(here.lat, here.lon, rad); msg.textContent = ''; }
+      catch(e){ msg.className = 'err'; msg.textContent = 'Couldn\'t load Recreation.gov sites (' + e.message + '). Park Service sites shown.'; }
+      renderNear();
+    }
+    if(map) drawMap();
+  }catch(e){
+    msg.className = 'err';
+    msg.textContent = e.code === 1 ? 'Location permission is off. On iPhone: Settings → Privacy & Security → Location Services → Safari Websites → While Using.' : (e.message || 'Something went wrong.');
+  }
+}
+
+function renderVisited(){
+  const ids = Object.keys(visits);
+  const nps = parks ? parks.list : [];
+  const isNP = p => /National (and State )?Parks?\b/.test(p.kind) && !/Historical|Military|Memorial|Battlefield/.test(p.kind);
+  const np = nps.filter(isNP);
+  $('#stats').innerHTML =
+    '<div class="stat"><b>'+ids.length+'</b><small>places visited</small></div>'+
+    '<div class="stat"><b>'+np.filter(p => visits[p.id]).length+'/'+(np.length || '—')+'</b><small>national parks</small></div>'+
+    '<div class="stat"><b>'+nps.filter(p => visits[p.id]).length+'/'+(nps.length || '—')+'</b><small>Park Service sites</small></div>';
+  const list = ids.map(id => {
+    const v = visits[id];
+    return nps.find(p => p.id === id) || {id, src: id.split(':')[0], name: v.name, kind: v.kind, lat: v.lat, lon: v.lon, imgs: v.img ? [{u: v.img}] : [], ...(v.full || {})};
+  }).sort((a, b) => (visits[b.id].date || '').localeCompare(visits[a.id].date || ''));
+  $('#visList').innerHTML = list.length ? list.map(card).join('') : '<p class="note">Nothing logged yet. Open a site and tap “Mark visited.”</p>';
+}
+
+function renderSearch(){
+  const q = $('#q').value.trim().toLowerCase();
+  if(!parks || q.length < 2){ $('#searchList').innerHTML = parks ? '' : '<p class="note">Add your NPS key in Settings, then tap Find near me once to download the park list.</p>'; return; }
+  let list = parks.list.filter(p => p.name.toLowerCase().includes(q) || (p.states || '').toLowerCase().split(',').includes(q) || p.kind.toLowerCase().includes(q));
+  if(here) list.sort((a, b) => miles(here.lat, here.lon, a.lat || 0, a.lon || 0) - miles(here.lat, here.lon, b.lat || 0, b.lon || 0));
+  $('#searchList').innerHTML = list.slice(0, 60).map(card).join('') || '<p class="note">No matches.</p>';
+}
+
+/* ---------- map ---------- */
+function drawMap(){
+  if(typeof L === 'undefined'){ $('#map').innerHTML = '<p class="note" style="padding:12px">Map library didn\'t load. Check your connection.</p>'; return; }
+  if(!map){
+    map = L.map('map', {zoomControl: true}).setView(here ? [here.lat, here.lon] : [39.5, -98.5], here ? 7 : 4);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 18, attribution: '&copy; OpenStreetMap contributors'}).addTo(map);
+  }
+  if(mapLayer) mapLayer.remove();
+  mapLayer = L.layerGroup().addTo(map);
+  const add = (p, color, r) => {
+    if(!p.lat || !p.lon) return;
+    byId.set(p.id, p);
+    const el = document.createElement('div');
+    const b = document.createElement('b'); b.textContent = p.name;
+    const s = document.createElement('div'); s.textContent = p.kind; s.style.fontSize = '12px';
+    const btn = document.createElement('button'); btn.className = 'btn'; btn.textContent = 'Open'; btn.style.marginTop = '6px';
+    btn.onclick = () => openDetail(p.id);
+    el.append(b, s, btn);
+    L.circleMarker([p.lat, p.lon], {radius: r, color: '#fff', weight: 1.5, fillColor: color, fillOpacity: .95}).bindPopup(el).addTo(mapLayer);
+  };
+  (parks ? parks.list : []).forEach(p => add(p, visits[p.id] ? '#2f7d4f' : '#8a948f', visits[p.id] ? 8 : 6));
+  ridbNear.forEach(p => add(p, visits[p.id] ? '#2f7d4f' : '#d9824b', 6));
+  Object.keys(visits).filter(id => id.startsWith('ridb:') && !ridbNear.some(p => p.id === id)).forEach(id => { const v = visits[id]; add({id, src: 'ridb', name: v.name, kind: v.kind, lat: v.lat, lon: v.lon, imgs: v.img ? [{u: v.img}] : [], ...(v.full || {})}, '#2f7d4f', 8); });
+  if(here) L.circleMarker([here.lat, here.lon], {radius: 8, color: '#fff', weight: 2, fillColor: '#2a6fdb', fillOpacity: 1}).bindPopup('You are here').addTo(mapLayer);
+  setTimeout(() => map.invalidateSize(), 50);
+}
+
+/* ---------- detail sheet ---------- */
+function hoursTable(s){
+  const days = ['monday','tuesday','wednesday','thursday','friday','saturday','sunday'];
+  if(!s) return '';
+  return '<table>'+days.map(d => '<tr><td>'+d[0].toUpperCase()+d.slice(1)+'</td><td>'+esc(s[d] || '—')+'</td></tr>').join('')+'</table>';
+}
+function openDetail(id){
+  const p = byId.get(id);
+  if(!p) return;
+  const v = visits[id];
+  const sh = $('#sheet');
+  const d = here && p.lat ? Math.round(miles(here.lat, here.lon, p.lat, p.lon)) + ' miles away' : '';
+  const gal = (p.imgs || []).length ? '<div class="gal">'+p.imgs.map(i => '<figure><img loading="lazy" src="'+esc(i.u)+'" alt="'+esc(i.c)+'">'+(i.c ? '<figcaption>'+esc(i.c)+'</figcaption>' : '')+'</figure>').join('')+'</div>' : '';
+  const visitBox = v
+    ? '<div class="box"><b>✓ Visited '+esc(fmtDate(v.date))+'</b><label for="vd">Date</label><input type="date" id="vd" value="'+esc(v.date)+'"><label for="vn">Notes</label><textarea id="vn">'+esc(v.notes || '')+'</textarea><div class="row" style="margin-top:10px"><button class="btn" id="vsave">Save</button><button class="btn warn" id="vdel">Remove visit</button></div></div>'
+    : '<div class="box"><label for="vd" style="margin-top:0">Date visited</label><input type="date" id="vd" value="'+today()+'"><label for="vn">Notes</label><textarea id="vn" placeholder="Trail, weather, who you were with…"></textarea><button class="btn full" id="vsave" style="margin-top:10px">Mark visited</button></div>';
+  const hrs = (p.hours || []).map(h => '<div class="box"><b>'+esc(h.n)+'</b>'+(h.d ? '<p class="note">'+esc(h.d)+'</p>' : '')+hoursTable(h.s)+'</div>').join('');
+  sh.innerHTML =
+    '<div class="sheetbar"><button id="close">‹ Back</button><span>'+esc(p.name)+'</span></div>'+gal+
+    '<div class="sec"><h1>'+esc(p.name)+'</h1><div class="note">'+esc(p.kind)+(p.states ? ' · '+esc(p.states.replace(/,/g, ', ')) : '')+(d ? ' · '+d : '')+'</div>'+
+    '<div class="row"><a class="btn" href="https://maps.apple.com/?daddr='+p.lat+','+p.lon+'">Directions</a>'+(p.url ? '<a class="btn alt" href="'+esc(p.url)+'" target="_blank" rel="noopener">Official page</a>' : '')+(p.phone ? '<span class="note">'+esc(p.phone)+'</span>' : '')+'</div>'+
+    visitBox+
+    (p.desc ? '<h2>Overview</h2><p>'+esc(p.desc).replace(/\n+/g, '</p><p>')+'</p>' : '')+
+    '<div id="alerts"></div>'+
+    (hrs ? '<h2>Hours</h2>'+hrs : '')+
+    '<div id="vcs"></div><div id="todo"></div>'+
+    ((p.acts || []).length ? '<h2>Activities</h2><div class="chips">'+p.acts.map(a => '<span>'+esc(a)+'</span>').join('')+'</div>' : '')+
+    (p.weather ? '<h2>Weather</h2><p>'+esc(p.weather)+'</p>' : '')+
+    (p.dir ? '<h2>Getting there</h2><p>'+esc(p.dir)+'</p>' : '')+
+    '</div>';
+  sh.classList.add('on'); sh.scrollTop = 0;
+  $('#close').onclick = closeDetail;
+  $('#vsave').onclick = () => {
+    visits[id] = {date: $('#vd').value || today(), notes: $('#vn').value, name: p.name, kind: p.kind, lat: p.lat, lon: p.lon,
+      img: p.imgs && p.imgs[0] ? p.imgs[0].u : '', full: p.src === 'ridb' ? {desc: p.desc, dir: p.dir, url: p.url, imgs: p.imgs, acts: p.acts, phone: p.phone} : undefined};
+    LS.set('visits', visits); openDetail(id); refreshViews();
+  };
+  const del = $('#vdel');
+  if(del) del.onclick = () => { if(del.dataset.sure){ delete visits[id]; LS.set('visits', visits); openDetail(id); refreshViews(); } else { del.dataset.sure = 1; del.textContent = 'Tap again to remove'; } };
+  if(p.src === 'nps' && keys.nps) loadExtras(p);
+}
+function closeDetail(){ $('#sheet').classList.remove('on'); }
+
+async function loadExtras(p){
+  const code = p.code;
+  nps('alerts', {parkCode: code, limit: 10}).then(j => {
+    const a = j.data || [];
+    if(a.length && $('#alerts')) $('#alerts').innerHTML = '<h2>Current alerts</h2>'+a.map(x => '<div class="box"><b>'+esc(x.category)+': '+esc(x.title)+'</b><p class="note">'+esc(strip(x.description))+'</p></div>').join('');
+  }).catch(() => {});
+  nps('visitorcenters', {parkCode: code, limit: 10}).then(j => {
+    const a = (j.data || []).filter(x => (x.operatingHours || []).length);
+    if(a.length && $('#vcs')) $('#vcs').innerHTML = '<h2>Visitor centers</h2>'+a.map(x => '<div class="box"><b>'+esc(x.name)+'</b>'+hoursTable(x.operatingHours[0].standardHours)+(x.operatingHours[0].description ? '<p class="note">'+esc(x.operatingHours[0].description)+'</p>' : '')+'</div>').join('');
+  }).catch(() => {});
+  nps('thingstodo', {parkCode: code, limit: 40}).then(j => {
+    let a = j.data || [];
+    const hike = x => (x.activities || []).some(y => /hik|walk/i.test(y.name));
+    a.sort((x, y) => hike(y) - hike(x));
+    if(a.length && $('#todo')) $('#todo').innerHTML = '<h2>Trails &amp; things to do</h2><div class="box">'+a.slice(0, 25).map(x =>
+      '<div class="todo"><b>'+esc(x.title)+'</b>'+(hike(x) ? ' <span class="tag">Hike</span>' : '')+(x.duration ? '<div class="note" style="margin:2px 0">'+esc(x.duration)+'</div>' : '')+'<div>'+esc(strip(x.shortDescription))+'</div>'+(x.url ? '<a href="'+esc(x.url)+'" target="_blank" rel="noopener">More</a>' : '')+'</div>').join('')+'</div>';
+  }).catch(() => {});
+}
+
+/* ---------- views & events ---------- */
+function refreshViews(){ renderNear(); renderVisited(); renderSearch(); if(map) drawMap(); }
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('.view').forEach(x => x.classList.toggle('on', x.id === b.dataset.v));
+  if(b.dataset.v === 'visited') renderVisited();
+  if(b.dataset.v === 'mapv') drawMap();
+});
+$('#locate').onclick = locate;
+$('#radius').onchange = () => { LS.set('radius', +$('#radius').value); if(here) locate(); };
+$('#filter').onchange = renderNear;
+$('#q').oninput = renderSearch;
+$('#saveKeys').onclick = () => {
+  keys = {nps: $('#npsKey').value.trim(), ridb: $('#ridbKey').value.trim()};
+  LS.set('keys', keys); $('#setMsg').textContent = 'Saved.';
+};
+$('#refresh').onclick = async () => {
+  $('#setMsg').textContent = 'Refreshing…';
+  try{ await loadParks(true); $('#setMsg').textContent = 'Updated ' + parks.list.length + ' Park Service sites.'; refreshViews(); }
+  catch(e){ $('#setMsg').textContent = e.message; }
+};
+$('#exportBtn').onclick = () => {
+  const blob = new Blob([JSON.stringify({app: 'park-pass', v: 1, visits}, null, 1)], {type: 'application/json'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'park-visits-' + today() + '.json';
+  document.body.append(a); a.click(); a.remove();
+};
+$('#importFile').onchange = async e => {
+  const f = e.target.files[0]; if(!f) return;
+  try{ const j = JSON.parse(await f.text()); Object.assign(visits, j.visits || {}); LS.set('visits', visits); refreshViews(); alertMsg('Imported ' + Object.keys(j.visits || {}).length + ' visits.'); }
+  catch(err){ alertMsg('That file didn\'t look like a Park Pass backup.'); }
+};
+function alertMsg(t){ const n = document.createElement('p'); n.className = 'note'; n.textContent = t; $('#visited').append(n); setTimeout(() => n.remove(), 4000); }
+window.addEventListener('keydown', e => { if(e.key === 'Escape') closeDetail(); });
+
+if(!keys.nps){
+  document.querySelector('nav button[data-v=settings]').click();
+  $('#setMsg').textContent = 'Paste your NPS API key above and tap Save, then go to Nearby.';
+} else if(here && parks){ renderNear(); $('#nearMsg').textContent = 'Showing results from your last location. Tap Find near me to update.'; }
+else { locate(); }
+}
+</script>
+</body>
+</html>
