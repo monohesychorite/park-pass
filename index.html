@@ -114,12 +114,6 @@ label{display:block;font-weight:600;margin:12px 0 4px}
     <div class="stats" id="stats"></div>
     <div class="seg" id="seg"><button data-l="vis" class="on">Visited</button><button data-l="want">Want to go</button><button data-l="fav">Favorites</button></div>
     <div id="visList" class="list"></div>
-    <h2>Backup</h2>
-    <p class="note">Your visits and lists are saved on this phone. Export a backup now and then.</p>
-    <div class="row">
-      <button class="btn alt" id="exportBtn">Export backup</button>
-      <label class="btn alt" style="margin:0;font-weight:600">Import<input type="file" id="importFile" accept=".json,application/json" hidden></label>
-    </div>
   </section>
 
   <section id="mapv" class="view">
@@ -142,6 +136,12 @@ label{display:block;font-weight:600;margin:12px 0 4px}
     <p class="note">Park data is saved on your phone and refreshes weekly. Tap below to refresh it now.</p>
     <div class="row"><button class="btn" id="refresh">Refresh park data</button></div>
     <div id="setMsg" class="note"></div>
+    <h2 style="margin-top:28px">Backup</h2>
+    <p class="note">Your visits and lists are saved on this phone. Export a backup now and then. It includes visits, notes, favorites and want-to-go. Deleting the home-screen icon erases everything not backed up.</p>
+    <div class="row">
+      <button class="btn alt" id="exportBtn">Export backup</button>
+      <label class="btn alt" style="margin:0;font-weight:600">Import<input type="file" id="importFile" accept=".json,application/json" hidden></label>
+    </div>
   </section>
 </main>
 
@@ -638,7 +638,7 @@ $('#importFile').onchange = async e => {
     alertMsg('Imported ' + Object.keys(j.visits).length + ' visits, ' + Object.keys(j.favs || {}).length + ' favorites, ' + Object.keys(j.wants || {}).length + ' want-to-go.'); }
   catch(err){ alertMsg('That file didn\'t look like a backup from this app.'); }
 };
-function alertMsg(t){ const n = document.createElement('p'); n.className = 'note'; n.textContent = t; $('#visited').append(n); setTimeout(() => n.remove(), 4000); }
+function alertMsg(t){ const n = document.createElement('p'); n.className = 'note'; n.textContent = t; $('#settings').append(n); setTimeout(() => n.remove(), 4000); }
 window.addEventListener('keydown', e => { if(e.key === 'Escape') closeDetail(); });
 
 if(here && parks){ renderNear(); $('#nearMsg').textContent = 'Showing results from your last location. Tap Find near me to update.'; }
