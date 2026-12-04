@@ -39,6 +39,13 @@ textarea{width:100%;min-height:80px}
 .item b{display:block;line-height:1.25}
 .item small{color:var(--mute)}
 .dist{margin-left:auto;text-align:right;white-space:nowrap;font-weight:600}
+.qv{flex:none;width:44px;height:44px;border-radius:50%;border:2px solid var(--line);background:var(--card);color:var(--mute);font:700 20px/1 inherit;cursor:pointer}
+.qv.on{background:var(--ok);border-color:var(--ok);color:#fff}
+.mk{font-size:12px;font-weight:700;margin-left:6px;color:#c0392b}.mk.w{color:#2a6fdb}
+.seg{display:flex;gap:6px;margin:14px 0 4px}.seg button{flex:1;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 15px inherit}.seg button.on{background:var(--pine);color:#fff;border-color:var(--pine)}
+.tog{background:var(--card);color:var(--ink);border:1px solid var(--line)}.tog.on{background:#fdecea;border-color:#c0392b;color:#c0392b}.tog.w.on{background:#e8f0fd;border-color:#2a6fdb;color:#2a6fdb}
+@media(prefers-color-scheme:dark){.tog.on{background:#3a1d1a}.tog.w.on{background:#16263f}}
+.chk{display:flex;align-items:center;gap:8px;font-weight:600;margin:10px 0 0}.chk input{width:22px;height:22px;min-height:0}
 .tag{display:inline-block;font-size:12px;font-weight:700;color:#fff;background:var(--ok);border-radius:99px;padding:1px 8px;margin-top:3px}
 .tag.nps{background:#7a4a2a}.tag.oth{background:#d9741f}.tag.vis{background:var(--ok)}
 .item{border-left:6px solid var(--line)}.item.nps{border-left-color:#7a4a2a}.item.oth{border-left-color:#d9741f}.item.vis{border-left-color:var(--ok)}
@@ -77,7 +84,7 @@ label{display:block;font-weight:600;margin:12px 0 4px}
   <h1>Park Pass</h1>
   <nav>
     <button data-v="near" class="on">Nearby</button>
-    <button data-v="visited">Visited</button>
+    <button data-v="visited">My Lists</button>
     <button data-v="mapv">Map</button>
     <button data-v="search">Search</button>
     <button data-v="settings">Settings</button>
@@ -90,7 +97,7 @@ label{display:block;font-weight:600;margin:12px 0 4px}
         <option value="25">25 mi</option><option value="50">50 mi</option><option value="100">100 mi</option><option value="200">200 mi</option><option value="400">400 mi</option>
       </select>
       <select id="filter" aria-label="Show">
-        <option value="all">All sites</option><option value="new">Not visited</option><option value="done">Visited</option>
+        <option value="all">All sites</option><option value="new">Not visited</option><option value="done">Visited</option><option value="want">Want to go</option><option value="fav">Favorites</option>
       </select>
       <button class="btn" id="locate">Find near me</button>
     </div>
@@ -101,11 +108,12 @@ label{display:block;font-weight:600;margin:12px 0 4px}
 
   <section id="visited" class="view">
     <div class="stats" id="stats"></div>
+    <div class="seg" id="seg"><button data-l="vis" class="on">Visited</button><button data-l="want">Want to go</button><button data-l="fav">Favorites</button></div>
     <div id="visList" class="list"></div>
     <h2>Backup</h2>
-    <p class="note">Your visits are saved on this phone. Export a backup now and then.</p>
+    <p class="note">Your visits and lists are saved on this phone. Export a backup now and then.</p>
     <div class="row">
-      <button class="btn alt" id="exportBtn">Export visits</button>
+      <button class="btn alt" id="exportBtn">Export backup</button>
       <label class="btn alt" style="margin:0;font-weight:600">Import<input type="file" id="importFile" accept=".json,application/json" hidden></label>
     </div>
   </section>
@@ -151,6 +159,9 @@ const miles = (a, b, c, d) => { const R = 3958.8, r = Math.PI/180; const x = Mat
 
 const keys = {nps:'rwcKPfB9QFGbHcWGdGLMjBwKtG7fWbt6MNfbKzcQ', ridb:'7f8bb7ae-75b1-4c0d-996e-e63aaf1db3bb'};
 let visits = LS.get('visits', {});
+let favs = LS.get('favs', {});
+let wants = LS.get('wants', {});
+let listTab = 'vis';
 let parks = LS.get('npsParks', null);
 if(parks) parks.list.forEach(p => { if(p.code === 'chir' && /Monument/.test(p.name)){ p.name = 'Chiricahua National Park'; p.kind = 'National Park'; } });
 let here = LS.get('lastLoc', null);
@@ -252,6 +263,20 @@ async function fetchBlm(o){
   })).filter(a => a.name && a.lat && a.lon);
 }
 
+/* ---------- saved snapshots (so lists work offline and for non-Park Service sites) ---------- */
+function snap(p){
+  return {name: p.name, kind: p.kind, src: p.src, states: p.states || '', lat: p.lat, lon: p.lon, img: p.imgs && p.imgs[0] ? p.imgs[0].u : '',
+    full: p.src !== 'nps' ? {desc: p.desc, dir: p.dir, url: p.url, imgs: p.imgs, acts: p.acts, phone: p.phone} : undefined};
+}
+function fromSnap(id, s){
+  return (parks && parks.list.find(p => p.id === id)) || otherSeen.get(id) ||
+    {id, src: s.src || id.split(':')[0], name: s.name, kind: s.kind, states: s.states || '', lat: s.lat, lon: s.lon, imgs: s.img ? [{u: s.img}] : [], ...(s.full || {})};
+}
+function quickVisit(id){
+  const p = byId.get(id); if(!p || visits[id]) return;
+  visits[id] = {date: '', notes: '', ...snap(p)};
+  LS.set('visits', visits); refreshViews();
+}
 /* ---------- rendering ---------- */
 const AGENCY_FULL = {'Park Service': 'National Park Service', 'Forest Service': 'U.S. Forest Service', 'BLM': 'Bureau of Land Management', 'Fish & Wildlife': 'U.S. Fish & Wildlife Service', 'Army Corps': 'U.S. Army Corps of Engineers', 'Reclamation': 'Bureau of Reclamation', 'other federal': 'Federal recreation site'};
 const TYPES = [[/National Monument/i, 'National Monument'], [/National Conservation Area|\bNCA\b/i, 'National Conservation Area'], [/National Grassland/i, 'National Grassland'], [/National Forest/i, 'National Forest'], [/Wilderness/i, 'Wilderness'], [/Wildlife Refuge|\bNWR\b/i, 'Wildlife Refuge'], [/Fish Hatchery/i, 'Fish Hatchery'], [/Campground|\bCamp\b|\bCG\b/i, 'Campground'], [/Visitor Center|Information Center|Ranger Station/i, 'Visitor center'], [/Trailhead|\bTrail\b/i, 'Trail'], [/Lake|Reservoir|\bDam\b/i, 'Lake / reservoir'], [/River|Creek|Canyon/i, 'River / canyon area'], [/Byway|Back Country/i, 'Scenic byway'], [/Picnic|Day Use/i, 'Day-use area'], [/Recreation Area|Rec Area|SRMA/i, 'Recreation area'], [/Natural Area|Scenic Area|Area\b/i, 'Natural area']];
@@ -271,10 +296,12 @@ function card(p, o){
   const d = o && p.lat ? Math.round(miles(o.lat, o.lon, p.lat, p.lon)) + ' mi' : '';
   const c = cls(p);
   return '<div class="item '+c+'" data-id="'+esc(p.id)+'">'+img+'<div><b>'+esc(p.name)+'</b><small>'+esc(AGENCY_FULL[agency(p)])+(p.states ? ' · '+esc(p.states.replace(/,/g, ', ')) : '')+'</small><br>'+
-    '<span class="tag '+c+'">'+esc(siteType(p))+(v ? ' · visited '+esc(fmtDate(v.date)) : '')+'</span>'+
-    '</div><div class="dist">'+d+'</div></div>';
+    '<span class="tag '+c+'">'+esc(siteType(p))+(v ? ' · visited'+(v.date ? ' '+esc(fmtDate(v.date)) : '') : '')+'</span>'+
+    (favs[p.id] ? '<span class="mk">♥</span>' : '')+(wants[p.id] ? '<span class="mk w">Want to go</span>' : '')+
+    '</div><div class="dist">'+d+'</div>'+
+    '<button class="qv'+(v ? ' on' : '')+'" aria-label="'+(v ? 'Visited' : 'Mark visited')+'" data-q="'+esc(p.id)+'">✓</button></div>';
 }
-function bindList(el){ el.onclick = e => { const it = e.target.closest('.item'); if(it) openDetail(it.dataset.id); }; }
+function bindList(el){ el.onclick = e => { const q = e.target.closest('.qv'); if(q && !visits[q.dataset.q]){ quickVisit(q.dataset.q); return; } const it = e.target.closest('.item'); if(it) openDetail(it.dataset.id); }; }
 ['#nearList', '#visList'].forEach(s => bindList($(s)));
 bindList($('#searchList'));
 
@@ -294,6 +321,8 @@ function renderNear(){
   let list = parks.list.filter(p => p.lat && miles(here.lat, here.lon, p.lat, p.lon) <= rad).concat(ridbNear.filter(p => miles(here.lat, here.lon, p.lat, p.lon) <= rad));
   if(f === 'new') list = list.filter(p => !visits[p.id]);
   if(f === 'done') list = list.filter(p => visits[p.id]);
+  if(f === 'want') list = list.filter(p => wants[p.id]);
+  if(f === 'fav') list = list.filter(p => favs[p.id]);
   list.sort((a, b) => miles(here.lat, here.lon, a.lat, a.lon) - miles(here.lat, here.lon, b.lat, b.lon));
   $('#nearList').innerHTML = list.length ? list.map(p => card(p)).join('') : '<p class="note">No sites within '+rad+' miles. Try a bigger radius.</p>';
   const counts = {};
@@ -332,11 +361,18 @@ function renderVisited(){
     '<div class="stat"><b>'+ids.length+'</b><small>places visited</small></div>'+
     '<div class="stat"><b>'+npDone+'/64</b><small>national parks</small></div>'+
     '<div class="stat"><b>'+nps.filter(p => visits[p.id]).length+'/'+(nps.length || '—')+'</b><small>Park Service sites</small></div>';
-  const list = ids.map(id => {
-    const v = visits[id];
-    return nps.find(p => p.id === id) || {id, src: id.split(':')[0], name: v.name, kind: v.kind, lat: v.lat, lon: v.lon, imgs: v.img ? [{u: v.img}] : [], ...(v.full || {})};
-  }).sort((a, b) => (visits[b.id].date || '').localeCompare(visits[a.id].date || ''));
-  $('#visList').innerHTML = list.length ? list.map(p => card(p)).join('') : '<p class="note">Nothing logged yet. Open a site and tap “Mark visited.”</p>';
+  document.querySelectorAll('#seg button').forEach(b => { b.classList.toggle('on', b.dataset.l === listTab); const n = Object.keys(b.dataset.l === 'vis' ? visits : b.dataset.l === 'want' ? wants : favs).length; b.textContent = {vis: 'Visited', want: 'Want to go', fav: 'Favorites'}[b.dataset.l] + ' (' + n + ')'; });
+  const store = listTab === 'vis' ? visits : listTab === 'want' ? wants : favs;
+  let list = Object.keys(store).map(id => fromSnap(id, store[id]));
+  if(listTab === 'vis'){
+    const undated = list.filter(p => !visits[p.id].date).length;
+    list.sort((a, b) => (visits[b.id].date || '').localeCompare(visits[a.id].date || '') || a.name.localeCompare(b.name));
+    $('#visList').innerHTML = list.length ? list.map(p => card(p)).join('') + (undated && undated < list.length ? '<p class="note">'+undated+' visit'+(undated > 1 ? 's' : '')+' without a date are listed after dated ones.</p>' : '') : '<p class="note">Nothing logged yet. Tap ✓ on any site, or open it and tap “Mark visited.”</p>';
+  } else {
+    if(here) list.sort((a, b) => miles(here.lat, here.lon, a.lat || 0, a.lon || 0) - miles(here.lat, here.lon, b.lat || 0, b.lon || 0));
+    else list.sort((a, b) => a.name.localeCompare(b.name));
+    $('#visList').innerHTML = list.length ? list.map(p => card(p)).join('') : '<p class="note">'+(listTab === 'want' ? 'No places saved yet. Open a site and tap “Want to go.”' : 'No favorites yet. Open a site and tap ♥ Favorite.')+'</p>';
+  }
 }
 
 const STATES = {alabama:'AL',alaska:'AK',arizona:'AZ',arkansas:'AR',california:'CA',colorado:'CO',connecticut:'CT',delaware:'DE','district of columbia':'DC',florida:'FL',georgia:'GA',hawaii:'HI',idaho:'ID',illinois:'IL',indiana:'IN',iowa:'IA',kansas:'KS',kentucky:'KY',louisiana:'LA',maine:'ME',maryland:'MD',massachusetts:'MA',michigan:'MI',minnesota:'MN',mississippi:'MS',missouri:'MO',montana:'MT',nebraska:'NE',nevada:'NV','new hampshire':'NH','new jersey':'NJ','new mexico':'NM','new york':'NY','north carolina':'NC','north dakota':'ND',ohio:'OH',oklahoma:'OK',oregon:'OR',pennsylvania:'PA','rhode island':'RI','south carolina':'SC','south dakota':'SD',tennessee:'TN',texas:'TX',utah:'UT',vermont:'VT',virginia:'VA',washington:'WA','west virginia':'WV',wisconsin:'WI',wyoming:'WY','puerto rico':'PR','virgin islands':'VI','american samoa':'AS',guam:'GU'};
@@ -432,7 +468,7 @@ function drawMap(){
   drawnOther = new Set();
   (parks ? parks.list : []).forEach(p => marker(p, mapLayer));
   addOthersToMap();
-  Object.keys(visits).filter(id => !id.startsWith('nps:')).forEach(id => { const v = visits[id]; marker(otherSeen.get(id) || {id, src: 'ridb', name: v.name, kind: v.kind, lat: v.lat, lon: v.lon, imgs: v.img ? [{u: v.img}] : [], ...(v.full || {})}, mapLayer); });
+  Object.keys(visits).filter(id => !id.startsWith('nps:')).forEach(id => marker(fromSnap(id, visits[id]), mapLayer));
   if(here) L.marker([here.lat, here.lon], {icon: STAR(L), zIndexOffset: 1000}).bindPopup('You are here').addTo(mapLayer);
   setTimeout(() => { map.invalidateSize(); loadMapArea(); }, 60);
 }
@@ -464,15 +500,19 @@ function openDetail(id){
   const sh = $('#sheet');
   const d = here && p.lat ? Math.round(miles(here.lat, here.lon, p.lat, p.lon)) + ' miles away' : '';
   const gal = (p.imgs || []).length ? '<div class="gal">'+p.imgs.map(i => '<figure><img loading="lazy" src="'+esc(i.u)+'" alt="'+esc(i.c)+'">'+(i.c ? '<figcaption>'+esc(i.c)+'</figcaption>' : '')+'</figure>').join('')+'</div>' : '';
+  const noDate = v && !v.date;
+  const dateFields = '<label for="vd"'+(v ? '' : ' style="margin-top:0"')+'>Date visited</label><input type="date" id="vd" value="'+esc(v ? (v.date || '') : today())+'"'+(noDate ? ' disabled' : '')+'>'+
+    '<label class="chk"><input type="checkbox" id="vnodate"'+(noDate ? ' checked' : '')+'> Date unknown</label>';
   const visitBox = v
-    ? '<div class="box"><b>✓ Visited '+esc(fmtDate(v.date))+'</b><label for="vd">Date</label><input type="date" id="vd" value="'+esc(v.date)+'"><label for="vn">Notes</label><textarea id="vn">'+esc(v.notes || '')+'</textarea><div class="row" style="margin-top:10px"><button class="btn" id="vsave">Save</button><button class="btn warn" id="vdel">Remove visit</button></div></div>'
-    : '<div class="box"><label for="vd" style="margin-top:0">Date visited</label><input type="date" id="vd" value="'+today()+'"><label for="vn">Notes</label><textarea id="vn" placeholder="Trail, weather, who you were with…"></textarea><button class="btn full" id="vsave" style="margin-top:10px">Mark visited</button></div>';
+    ? '<div class="box"><b>✓ Visited'+(v.date ? ' '+esc(fmtDate(v.date)) : '')+'</b>'+dateFields+'<label for="vn">Notes</label><textarea id="vn">'+esc(v.notes || '')+'</textarea><div class="row" style="margin-top:10px"><button class="btn" id="vsave">Save</button><button class="btn warn" id="vdel">Remove visit</button></div></div>'
+    : '<div class="box">'+dateFields+'<label for="vn">Notes</label><textarea id="vn" placeholder="Trail, weather, who you were with…"></textarea><button class="btn full" id="vsave" style="margin-top:10px">Mark visited</button></div>';
+  const toggles = '<div class="row" style="margin-top:10px"><button class="btn tog'+(favs[id] ? ' on' : '')+'" id="tfav">'+(favs[id] ? '♥ Favorite' : '♡ Favorite')+'</button><button class="btn tog w'+(wants[id] ? ' on' : '')+'" id="twant">'+(wants[id] ? '✓ Want to go' : '+ Want to go')+'</button></div>';
   const hrs = (p.hours || []).map(h => '<div class="box"><b>'+esc(h.n)+'</b>'+(h.d ? '<p class="note">'+esc(h.d)+'</p>' : '')+hoursTable(h.s)+'</div>').join('');
   sh.innerHTML =
     '<div class="sheetbar"><button id="close">‹ Back</button><span>'+esc(p.name)+'</span></div>'+gal+
     '<div class="sec"><h1>'+esc(p.name)+'</h1><div class="note">'+esc(siteType(p))+' · '+esc(AGENCY_FULL[agency(p)])+(p.states ? ' · '+esc(p.states.replace(/,/g, ', ')) : '')+(d ? ' · '+d : '')+'</div>'+
     '<div class="row"><a class="btn" href="https://maps.apple.com/?daddr='+p.lat+','+p.lon+'">Directions</a>'+(p.url ? '<a class="btn alt" href="'+esc(p.url)+'" target="_blank" rel="noopener">Official page</a>' : '')+(p.phone ? '<span class="note">'+esc(p.phone)+'</span>' : '')+'</div>'+
-    visitBox+
+    toggles+visitBox+
     (p.desc ? '<h2>Overview</h2><p>'+esc(p.desc).replace(/\n+/g, '</p><p>')+'</p>' : '')+
     '<div id="alerts"></div>'+
     (hrs ? '<h2>Hours</h2>'+hrs : '')+
@@ -483,11 +523,14 @@ function openDetail(id){
     '</div>';
   sh.classList.add('on'); sh.scrollTop = 0;
   $('#close').onclick = closeDetail;
+  $('#vnodate').onchange = e => { $('#vd').disabled = e.target.checked; };
   $('#vsave').onclick = () => {
-    visits[id] = {date: $('#vd').value || today(), notes: $('#vn').value, name: p.name, kind: p.kind, lat: p.lat, lon: p.lon,
-      img: p.imgs && p.imgs[0] ? p.imgs[0].u : '', full: p.src === 'ridb' ? {desc: p.desc, dir: p.dir, url: p.url, imgs: p.imgs, acts: p.acts, phone: p.phone} : undefined};
+    const nd = $('#vnodate').checked;
+    visits[id] = {date: nd ? '' : ($('#vd').value || today()), notes: $('#vn').value, ...snap(p)};
     LS.set('visits', visits); openDetail(id); refreshViews();
   };
+  $('#tfav').onclick = () => { if(favs[id]) delete favs[id]; else favs[id] = snap(p); LS.set('favs', favs); openDetail(id); refreshViews(); };
+  $('#twant').onclick = () => { if(wants[id]) delete wants[id]; else wants[id] = snap(p); LS.set('wants', wants); openDetail(id); refreshViews(); };
   const del = $('#vdel');
   if(del) del.onclick = () => { if(del.dataset.sure){ delete visits[id]; LS.set('visits', visits); openDetail(id); refreshViews(); } else { del.dataset.sure = 1; del.textContent = 'Tap again to remove'; } };
   if(p.src === 'nps' && keys.nps) loadExtras(p);
@@ -522,6 +565,7 @@ document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
   if(b.dataset.v === 'mapv') drawMap();
 });
 $('#locate').onclick = locate;
+document.querySelectorAll('#seg button').forEach(b => b.onclick = () => { listTab = b.dataset.l; renderVisited(); });
 $('#radius').onchange = () => { LS.set('radius', +$('#radius').value); if(here) locate(); };
 $('#filter').onchange = renderNear;
 $('#q').oninput = renderSearch;
@@ -533,13 +577,16 @@ $('#refresh').onclick = async () => {
   catch(e){ $('#setMsg').textContent = e.message; }
 };
 $('#exportBtn').onclick = () => {
-  const blob = new Blob([JSON.stringify({app: 'park-pass', v: 1, visits}, null, 1)], {type: 'application/json'});
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'park-visits-' + today() + '.json';
+  const blob = new Blob([JSON.stringify({app: 'park-pass', v: 2, visits, favs, wants}, null, 1)], {type: 'application/json'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'park-pass-backup-' + today() + '.json';
   document.body.append(a); a.click(); a.remove();
 };
 $('#importFile').onchange = async e => {
   const f = e.target.files[0]; if(!f) return;
-  try{ const j = JSON.parse(await f.text()); Object.assign(visits, j.visits || {}); LS.set('visits', visits); refreshViews(); alertMsg('Imported ' + Object.keys(j.visits || {}).length + ' visits.'); }
+  try{ const j = JSON.parse(await f.text()); if(!j.visits) throw 0;
+    Object.assign(visits, j.visits); Object.assign(favs, j.favs || {}); Object.assign(wants, j.wants || {});
+    LS.set('visits', visits); LS.set('favs', favs); LS.set('wants', wants); refreshViews();
+    alertMsg('Imported ' + Object.keys(j.visits).length + ' visits, ' + Object.keys(j.favs || {}).length + ' favorites, ' + Object.keys(j.wants || {}).length + ' want-to-go.'); }
   catch(err){ alertMsg('That file didn\'t look like a Park Pass backup.'); }
 };
 function alertMsg(t){ const n = document.createElement('p'); n.className = 'note'; n.textContent = t; $('#visited').append(n); setTimeout(() => n.remove(), 4000); }
