@@ -93,6 +93,7 @@ label{display:block;font-weight:600;margin:12px 0 4px}
       <button class="btn" id="locate">Find near me</button>
     </div>
     <div id="nearMsg" class="note"></div>
+    <div id="nearSum" class="note" style="color:var(--ink);font-weight:600"></div>
     <div id="nearList" class="list"></div>
   </section>
 
@@ -260,14 +261,29 @@ function bindList(el){ el.onclick = e => { const it = e.target.closest('.item');
 ['#nearList', '#visList'].forEach(s => bindList($(s)));
 bindList($('#searchList'));
 
+function agency(p){
+  if(p.src === 'nps') return 'Park Service';
+  const k = p.kind || '';
+  if(/Forest Service/i.test(k)) return 'Forest Service';
+  if(/Land Management/i.test(k)) return 'BLM';
+  if(/Fish and Wildlife|Fish & Wildlife/i.test(k)) return 'Fish & Wildlife';
+  if(/Corps of Engineers/i.test(k)) return 'Army Corps';
+  if(/Reclamation/i.test(k)) return 'Reclamation';
+  return 'other federal';
+}
 function renderNear(){
-  if(!here || !parks){ $('#nearList').innerHTML = ''; return; }
+  if(!here || !parks){ $('#nearList').innerHTML = ''; $('#nearSum').textContent = ''; return; }
   const rad = +$('#radius').value, f = $('#filter').value;
   let list = parks.list.filter(p => p.lat && miles(here.lat, here.lon, p.lat, p.lon) <= rad).concat(ridbNear.filter(p => miles(here.lat, here.lon, p.lat, p.lon) <= rad));
   if(f === 'new') list = list.filter(p => !visits[p.id]);
   if(f === 'done') list = list.filter(p => visits[p.id]);
   list.sort((a, b) => miles(here.lat, here.lon, a.lat, a.lon) - miles(here.lat, here.lon, b.lat, b.lon));
   $('#nearList').innerHTML = list.length ? list.map(p => card(p)).join('') : '<p class="note">No sites within '+rad+' miles. Try a bigger radius.</p>';
+  const counts = {};
+  list.forEach(p => { const a = agency(p); counts[a] = (counts[a] || 0) + 1; });
+  const parts = Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([a, n]) => n + ' ' + a);
+  const todo = list.filter(p => !visits[p.id]).length;
+  $('#nearSum').textContent = list.length ? list.length + (list.length === 1 ? ' site' : ' sites') + ' within ' + rad + ' miles: ' + parts.join(', ') + (f === 'all' ? ' · ' + todo + ' not visited yet' : '') : '';
 }
 
 async function locate(){
@@ -282,7 +298,7 @@ async function locate(){
     msg.textContent = 'Checking BLM, Forest Service and other pass sites…';
     renderNear();
     await loadRidb(here.lat, here.lon, rad);
-    if(otherErr){ msg.className = 'err'; msg.textContent = otherErr; } else msg.textContent = ridbNear.length + ' BLM, Forest Service and other pass sites found nearby.';
+    if(otherErr){ msg.className = 'err'; msg.textContent = otherErr; } else msg.textContent = '';
     renderNear();
     if(map) drawMap();
   }catch(e){
