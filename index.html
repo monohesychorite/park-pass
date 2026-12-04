@@ -187,15 +187,32 @@ async function loadParks(force){
   parks = {t: Date.now(), list};
   if(!LS.set('npsParks', parks)) console.warn('Could not cache park list');
 }
+/* Other pass sites: Recreation.gov (all agencies) plus BLM's own recreation-site service as a backup */
+let otherErr = '';
 async function loadRidb(lat, lon, radius){
-  ridbNear = [];
-  ridbNear = await fetchRidb(lat, lon, radius);
+  const r = await fetchOthers({lat, lon, radius});
+  ridbNear = r.list; otherErr = r.err;
 }
-async function fetchRidb(lat, lon, radius){
-  if(!keys.ridb) return [];
-  const u = 'https://ridb.recreation.gov/api/v1/recareas?' + new URLSearchParams({latitude: lat, longitude: lon, radius, limit: 50, full: 'true', apikey: keys.ridb});
-  const r = await fetch(u, {headers: {accept: 'application/json'}});
-  if(!r.ok) throw new Error('Recreation.gov error ' + r.status);
+async function fetchOthers(o){
+  const res = await Promise.allSettled([fetchRidb(o), fetchBlm(o)]);
+  const seen = new Map(), errs = [];
+  res.forEach((r, i) => {
+    if(r.status === 'rejected'){ errs.push((i ? 'BLM' : 'Recreation.gov') + ': ' + (r.reason && r.reason.message || 'failed')); return; }
+    r.value.forEach(p => { const k = p.id; const prev = seen.get(k); if(!prev || (!(prev.imgs || []).length && (p.imgs || []).length)) seen.set(k, p); });
+  });
+  const list = [...seen.values()].filter(p => !o.radius || miles(o.lat, o.lon, p.lat, p.lon) <= o.radius);
+  const ridbBad = res[0].status === 'rejected', blmBad = res[1].status === 'rejected';
+  const err = ridbBad && blmBad ? 'Couldn\'t load BLM / Forest Service sites (' + errs.join('; ') + ').'
+    : ridbBad ? 'Recreation.gov didn\'t respond (' + errs[0].split(': ')[1] + '), so only BLM sites are shown, not Forest Service or other agencies.'
+    : blmBad ? '' : '';
+  return {list, err};
+}
+async function fetchRidb(o){
+  const p = o.name ? {query: o.name, limit: 50, full: 'true', apikey: keys.ridb} : {latitude: o.lat, longitude: o.lon, radius: o.radius, limit: 50, full: 'true', apikey: keys.ridb};
+  let r;
+  try{ r = await fetch('https://ridb.recreation.gov/api/v1/recareas?' + new URLSearchParams(p), {headers: {accept: 'application/json'}}); }
+  catch(e){ throw new Error('blocked or offline'); }
+  if(!r.ok) throw new Error('error ' + r.status);
   const j = await r.json();
   return (j.RECDATA || []).map(a => {
     const org = (a.ORGANIZATION || [])[0] || {};
@@ -208,6 +225,24 @@ async function fetchRidb(lat, lon, radius){
       acts: (a.ACTIVITY || []).map(x => x.ActivityName).filter(Boolean)
     };
   }).filter(a => a.lat && a.lon && !/National Park Service/i.test(a.kind));
+}
+async function fetchBlm(o){
+  const p = {outFields: 'RecAreaID,RecAreaName,RecAreaDescription,RecAreaDirections,RecAreaPhone,RecAreaLatitude,RecAreaLongitude,State,BLMRecURL,ActivityNames', returnGeometry: 'false', f: 'json', resultRecordCount: 200};
+  if(o.name){ p.where = "UPPER(RecAreaName) LIKE '%" + o.name.toUpperCase().replace(/'/g, "''").replace(/\s+/g, '%') + "%'"; }
+  else Object.assign(p, {where: '1=1', geometry: o.lon + ',' + o.lat, geometryType: 'esriGeometryPoint', inSR: 4326, spatialRel: 'esriSpatialRelIntersects', distance: o.radius, units: 'esriSRUnit_StatuteMile'});
+  let r;
+  try{ r = await fetch('https://gis.blm.gov/arcgis/rest/services/recreation/BLM_Natl_Recreation_Sites_Facilities/MapServer/1/query?' + new URLSearchParams(p)); }
+  catch(e){ throw new Error('blocked or offline'); }
+  if(!r.ok) throw new Error('error ' + r.status);
+  const j = await r.json();
+  if(j.error) throw new Error(j.error.message || 'query error');
+  return (j.features || []).map(f => f.attributes).map(a => ({
+    id: 'ridb:' + a.RecAreaID, src: 'ridb', name: a.RecAreaName, kind: 'Bureau of Land Management', states: a.State || '',
+    lat: parseFloat(a.RecAreaLatitude), lon: parseFloat(a.RecAreaLongitude), desc: strip(a.RecAreaDescription),
+    dir: strip(a.RecAreaDirections), phone: a.RecAreaPhone,
+    url: a.BLMRecURL || 'https://www.recreation.gov/search?q=' + encodeURIComponent(a.RecAreaName || ''),
+    imgs: [], acts: String(a.ActivityNames || '').split(/[,;|]/).map(s => s.trim()).filter(Boolean)
+  })).filter(a => a.name && a.lat && a.lon);
 }
 
 /* ---------- rendering ---------- */
@@ -244,13 +279,11 @@ async function locate(){
     here = {lat: pos.coords.latitude, lon: pos.coords.longitude, t: Date.now()};
     LS.set('lastLoc', here);
     const rad = +$('#radius').value;
-    msg.textContent = keys.ridb ? 'Checking Recreation.gov for BLM, Forest Service and other sites…' : '';
+    msg.textContent = 'Checking BLM, Forest Service and other pass sites…';
     renderNear();
-    if(keys.ridb){
-      try{ await loadRidb(here.lat, here.lon, rad); msg.textContent = ''; }
-      catch(e){ msg.className = 'err'; msg.textContent = 'Couldn\'t load Recreation.gov sites (' + e.message + '). Park Service sites shown.'; }
-      renderNear();
-    }
+    await loadRidb(here.lat, here.lon, rad);
+    if(otherErr){ msg.className = 'err'; msg.textContent = otherErr; } else msg.textContent = ridbNear.length + ' BLM, Forest Service and other pass sites found nearby.';
+    renderNear();
     if(map) drawMap();
   }catch(e){
     msg.className = 'err';
@@ -303,6 +336,11 @@ async function doSearch(){
   const names = nameMatches(q);
   if(names.length) html += section('Parks matching “'+raw+'”', names.slice(0, 40));
   $('#searchList').innerHTML = html;
+  msg.textContent = 'Searching BLM, Forest Service and other sites…';
+  const other = await fetchOthers({name: raw});
+  if(seq !== searchSeq) return;
+  if(other.list.length){ html += section('Other pass sites matching “'+raw+'”', other.list.slice(0, 40)); $('#searchList').innerHTML = html; }
+  let errNote = other.err;
   msg.textContent = 'Looking up '+raw+'…';
   let place = null;
   try{
@@ -311,17 +349,18 @@ async function doSearch(){
     if(j[0]) place = {lat: +j[0].lat, lon: +j[0].lon, label: j[0].display_name.split(',').slice(0, 3).join(',')};
   }catch(e){}
   if(seq !== searchSeq) return;
-  if(!place){ msg.textContent = names.length ? '' : 'No parks or places found for “'+raw+'”.'; return; }
+  const nameHits = names.length + other.list.length;
+  if(!place){ msg.className = errNote ? 'err' : 'note'; msg.textContent = errNote || (nameHits ? '' : 'No parks or places found for “'+raw+'”.'); return; }
   const rad = +$('#sradius').value;
   let near = parks.list.filter(p => p.lat && miles(place.lat, place.lon, p.lat, p.lon) <= rad);
   msg.textContent = 'Checking other pass sites near '+place.label+'…';
-  let rid = [];
-  try{ rid = (await fetchRidb(place.lat, place.lon, rad)).filter(p => miles(place.lat, place.lon, p.lat, p.lon) <= rad); }catch(e){}
+  const near2 = await fetchOthers({lat: place.lat, lon: place.lon, radius: rad});
+  const rid = near2.list; errNote = errNote || near2.err;
   if(seq !== searchSeq) return;
   near = near.concat(rid).sort((a, b) => miles(place.lat, place.lon, a.lat, a.lon) - miles(place.lat, place.lon, b.lat, b.lon));
   const nearHtml = near.length ? section('Within '+rad+' miles of '+place.label, near, place) : '<h2>Near '+esc(place.label)+'</h2><p class="note">No pass sites within '+rad+' miles. Try a bigger radius.</p>';
-  $('#searchList').innerHTML = names.length && names.length <= 5 ? html + nearHtml : nearHtml + html;
-  msg.textContent = '';
+  $('#searchList').innerHTML = nameHits && nameHits <= 5 ? html + nearHtml : nearHtml + html;
+  msg.className = errNote ? 'err' : 'note'; msg.textContent = errNote;
 }
 
 /* ---------- map ---------- */
