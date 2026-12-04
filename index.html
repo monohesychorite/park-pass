@@ -163,10 +163,23 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const strip = h => { if(!h) return ''; const d = new DOMParser().parseFromString(h, 'text/html'); return (d.body.textContent || '').replace(/\s+\n/g,'\n').trim(); };
 const today = () => { const t = new Date(); return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0'); };
 const fmtDate = s => { if(!s) return ''; const [y,m,d] = s.split('-').map(Number); return new Date(y, m-1, d).toLocaleDateString(undefined, {year:'numeric', month:'short', day:'numeric'}); };
+/* distance from o to the nearest known point of a place (center, visitor centers, campgrounds) */
+const dist = (o, p) => { let d = p.lat && p.lon ? miles(o.lat, o.lon, p.lat, p.lon) : Infinity; (p.pts || []).forEach(([a, b]) => { const x = miles(o.lat, o.lon, a, b); if(x < d) d = x; }); return d; };
 const miles = (a, b, c, d) => { const R = 3958.8, r = Math.PI/180; const x = Math.sin((c-a)*r/2)**2 + Math.cos(a*r)*Math.cos(c*r)*Math.sin((d-b)*r/2)**2; return 2*R*Math.asin(Math.sqrt(x)); };
 
 const keys = {nps:'rwcKPfB9QFGbHcWGdGLMjBwKtG7fWbt6MNfbKzcQ', ridb:'7f8bb7ae-75b1-4c0d-996e-e63aaf1db3bb'};
 let visits = LS.get('visits', {});
+/* each place keeps a list of trips: {d: 'YYYY-MM-DD' or '', n: notes, t: when logged} */
+function normV(v){
+  if(!Array.isArray(v.trips)) v.trips = [{d: v.date || '', n: v.notes || '', t: 0}];
+  v.trips.sort((a, b) => (b.d || '').localeCompare(a.d || '') || (b.t || 0) - (a.t || 0));
+  v.date = (v.trips.find(x => x.d) || {}).d || '';
+  delete v.notes;
+  return v;
+}
+const hasDetail = v => v.trips.length > 1 || v.trips.some(x => x.d || (x.n || '').trim());
+Object.values(visits).forEach(normV);
+LS.set('visits', visits);
 let favs = LS.get('favs', {});
 let wants = LS.get('wants', {});
 let listTab = 'vis';
@@ -224,7 +237,7 @@ async function nps(path, params){
   catch(e){ throw new Error('Park Service data ' + (e.status ? 'error ' + e.status : 'unavailable')); }
 }
 async function loadParks(force){
-  if(parks && !force && Date.now() - parks.t < 7*864e5) return;
+  if(parks && parks.v2 && !force && Date.now() - parks.t < 7*864e5) return;
   $('#nearMsg').textContent = 'Downloading Park Service sites (first time takes a few seconds)…';
   let all = [], start = 0, total = 1;
   while(start < total){
@@ -242,7 +255,25 @@ async function loadParks(force){
   }));
   list.forEach(p => { if(p.code === 'chir' && /Monument/.test(p.name)){ p.name = 'Chiricahua National Park'; p.kind = 'National Park'; } });
   list.forEach(fixPlace);
-  parks = {t: Date.now(), list};
+  /* extra access points (visitor centers, campgrounds) so distance is measured to the nearest part of big parks */
+  const pts = {};
+  for(const ep of ['visitorcenters', 'campgrounds']){
+    try{
+      let s = 0, tot = 1;
+      while(s < tot){
+        const j = await nps(ep, {limit: 500, start: s});
+        tot = +j.total || 0; s += 500;
+        (j.data || []).forEach(x => {
+          let la = parseFloat(x.latitude), lo = parseFloat(x.longitude);
+          if(!(la && lo) && x.latLong){ const m = /lat:\s*(-?[\d.]+),\s*long:\s*(-?[\d.]+)/i.exec(x.latLong); if(m){ la = +m[1]; lo = +m[2]; } }
+          if(la && lo && x.parkCode) (pts[x.parkCode] = pts[x.parkCode] || []).push([+la.toFixed(4), +lo.toFixed(4)]);
+        });
+        if(!j.data || !j.data.length) break;
+      }
+    }catch(e){ console.warn('Could not load ' + ep, e); }
+  }
+  list.forEach(p => { if(pts[p.code]) p.pts = pts[p.code]; });
+  parks = {t: Date.now(), v2: true, list};
   if(!LS.set('npsParks', parks)) console.warn('Could not cache park list');
 }
 /* Other pass sites: Recreation.gov (all agencies) plus BLM's own recreation-site service as a backup */
@@ -267,7 +298,7 @@ async function fetchOthers(o){
   });
   seen.forEach((p, k) => { const prev = otherSeen.get(k); if(!prev || better(p, prev)) otherSeen.set(k, p); });
   if(map) addOthersToMap();
-  const list = [...seen.values()].filter(p => !o.radius || miles(o.lat, o.lon, p.lat, p.lon) <= o.radius);
+  const list = [...seen.values()].filter(p => !o.radius || dist(o, p) <= o.radius);
   const ridbBad = res[0].status === 'rejected', blmBad = res[1].status === 'rejected';
   const err = ridbBad && blmBad ? 'Couldn\'t load BLM / Forest Service sites (' + errs.join('; ') + ').'
     : ridbBad ? 'Recreation.gov didn\'t respond (' + errs[0].split(': ')[1] + '), so only BLM sites are shown, not Forest Service or other agencies.'
@@ -329,7 +360,7 @@ function hikesUrl(p){
 }
 function quickVisit(id){
   const p = byId.get(id); if(!p || visits[id]) return;
-  visits[id] = {date: '', notes: '', ...snap(p)};
+  visits[id] = normV({...snap(p), trips: [{d: '', n: '', t: Date.now()}]});
   LS.set('visits', visits); refreshViews();
 }
 /* ---------- rendering ---------- */
@@ -348,10 +379,10 @@ function card(p, o){
   byId.set(p.id, p);
   const v = visits[p.id];
   const img = p.imgs && p.imgs[0] ? '<img loading="lazy" src="'+esc(p.imgs[0].u)+'" alt="">' : (v && v.img ? '<img loading="lazy" src="'+esc(v.img)+'" alt="">' : '<div class="ph">No photo</div>');
-  const d = o && p.lat ? Math.round(miles(o.lat, o.lon, p.lat, p.lon)) + ' mi' : '';
+  const dd = o ? dist(o, p) : Infinity; const d = isFinite(dd) ? Math.round(dd) + ' mi' : '';
   const c = cls(p);
   return '<div class="item '+c+'" data-id="'+esc(p.id)+'">'+img+'<div><b>'+esc(p.name)+'</b><small>'+esc(AGENCY_FULL[agency(p)])+(p.states ? ' · '+esc(p.states.replace(/,/g, ', ')) : '')+'</small><br>'+
-    '<span class="tag '+c+'">'+esc(siteType(p))+(v ? ' · visited'+(v.date ? ' '+esc(fmtDate(v.date)) : '') : '')+'</span>'+
+    '<span class="tag '+c+'">'+esc(siteType(p))+(v ? ' · visited'+(v.trips.length > 1 ? ' '+v.trips.length+'×' : '')+(v.date ? (v.trips.length > 1 ? ' · last ' : ' ')+esc(fmtDate(v.date)) : '') : '')+'</span>'+
     (favs[p.id] ? '<span class="mk">♥</span>' : '')+(wants[p.id] ? '<span class="mk w">Want to go</span>' : '')+
     '</div><div class="side"><div class="dist">'+d+'</div><div class="btns">'+
     (p.lat && p.lon ? '<a class="hk" href="'+esc(hikesUrl(p))+'" target="_blank" rel="noopener" aria-label="Hikes nearby on AllTrails">'+HIKER+'</a>' : '')+
@@ -363,8 +394,8 @@ function bindList(el){ el.onclick = e => {
   if(q){
     const id = q.dataset.q, v = visits[id];
     if(!v){ quickVisit(id); return; }
-    if(!v.date && !(v.notes || '').trim() || q.dataset.sure){ delete visits[id]; LS.set('visits', visits); refreshViews(); return; }
-    q.dataset.sure = 1; q.classList.add('sure'); q.textContent = '✕'; q.setAttribute('aria-label', 'Tap again to remove visit');
+    if(!hasDetail(v) || q.dataset.sure){ delete visits[id]; LS.set('visits', visits); refreshViews(); return; }
+    q.dataset.sure = 1; q.classList.add('sure'); q.textContent = '✕'; q.setAttribute('aria-label', 'Tap again to remove all visits to this place');
     setTimeout(() => { if(q.isConnected){ delete q.dataset.sure; q.classList.remove('sure'); q.textContent = '✓'; q.setAttribute('aria-label', 'Visited'); } }, 3000);
     return;
   }
@@ -386,12 +417,12 @@ function agency(p){
 function renderNear(){
   if(!here || !parks){ $('#nearList').innerHTML = ''; $('#nearSum').textContent = ''; return; }
   const rad = +$('#radius').value, f = $('#filter').value;
-  let list = parks.list.filter(p => p.lat && miles(here.lat, here.lon, p.lat, p.lon) <= rad).concat(ridbNear.filter(p => miles(here.lat, here.lon, p.lat, p.lon) <= rad));
+  let list = parks.list.filter(p => dist(here, p) <= rad).concat(ridbNear.filter(p => dist(here, p) <= rad));
   if(f === 'new') list = list.filter(p => !visits[p.id]);
   if(f === 'done') list = list.filter(p => visits[p.id]);
   if(f === 'want') list = list.filter(p => wants[p.id]);
   if(f === 'fav') list = list.filter(p => favs[p.id]);
-  list.sort((a, b) => miles(here.lat, here.lon, a.lat, a.lon) - miles(here.lat, here.lon, b.lat, b.lon));
+  list.sort((a, b) => dist(here, a) - dist(here, b));
   $('#nearList').innerHTML = list.length ? list.map(p => card(p)).join('') : '<p class="note">No sites within '+rad+' miles. Try a bigger radius.</p>';
   const counts = {};
   list.forEach(p => { const a = agency(p); counts[a] = (counts[a] || 0) + 1; });
@@ -437,7 +468,7 @@ function renderVisited(){
     list.sort((a, b) => (visits[b.id].date || '').localeCompare(visits[a.id].date || '') || a.name.localeCompare(b.name));
     $('#visList').innerHTML = list.length ? list.map(p => card(p)).join('') + (undated && undated < list.length ? '<p class="note">'+undated+' visit'+(undated > 1 ? 's' : '')+' without a date are listed after dated ones.</p>' : '') : '<p class="note">Nothing logged yet. Tap ✓ on any site, or open it and tap “Mark visited.”</p>';
   } else {
-    if(here) list.sort((a, b) => miles(here.lat, here.lon, a.lat || 0, a.lon || 0) - miles(here.lat, here.lon, b.lat || 0, b.lon || 0));
+    if(here) list.sort((a, b) => dist(here, a) - dist(here, b));
     else list.sort((a, b) => a.name.localeCompare(b.name));
     $('#visList').innerHTML = list.length ? list.map(p => card(p)).join('') : '<p class="note">'+(listTab === 'want' ? 'No places saved yet. Open a site and tap “Want to go.”' : 'No favorites yet. Open a site and tap ♥ Favorite.')+'</p>';
   }
@@ -495,12 +526,12 @@ async function doSearch(){
   const nameHits = names.length + other.list.length;
   if(!place){ msg.className = errNote ? 'err' : 'note'; msg.textContent = errNote || (nameHits ? '' : 'No parks or places found for “'+raw+'”.'); return; }
   const rad = +$('#sradius').value;
-  let near = parks.list.filter(p => p.lat && miles(place.lat, place.lon, p.lat, p.lon) <= rad);
+  let near = parks.list.filter(p => dist(place, p) <= rad);
   msg.textContent = 'Checking other pass sites near '+place.label+'…';
   const near2 = await fetchOthers({lat: place.lat, lon: place.lon, radius: rad});
   errNote = errNote || near2.err;
   if(seq !== searchSeq) return;
-  near = near.concat(near2.list).sort((a, b) => miles(place.lat, place.lon, a.lat, a.lon) - miles(place.lat, place.lon, b.lat, b.lon));
+  near = near.concat(near2.list).sort((a, b) => dist(place, a) - dist(place, b));
   const nearSec = near.length ? {title: 'Within '+rad+' miles of '+place.label, list: near, o: place} : {html: '<h2>Near '+esc(place.label)+'</h2><p class="note">No pass sites within '+rad+' miles. Try a bigger radius.</p>'};
   setSearch(nameHits && nameHits <= 5 ? [nameSec, otherSec, nearSec] : [nearSec, nameSec, otherSec]);
   msg.className = errNote ? 'err' : 'note'; msg.textContent = errNote;
@@ -568,19 +599,27 @@ function hoursTable(s){
   if(!s) return '';
   return '<table>'+days.map(d => '<tr><td>'+d[0].toUpperCase()+d.slice(1)+'</td><td>'+esc(s[d] || '—')+'</td></tr>').join('')+'</table>';
 }
-function openDetail(id){
+function openDetail(id, editI){
   const p = byId.get(id);
   if(!p) return;
   const v = visits[id];
   const sh = $('#sheet');
-  const d = here && p.lat ? Math.round(miles(here.lat, here.lon, p.lat, p.lon)) + ' miles away' : '';
+  const dd = here ? dist(here, p) : Infinity; const d = isFinite(dd) ? Math.round(dd) + ' miles away' : '';
   const gal = (p.imgs || []).length ? '<div class="gal">'+p.imgs.map(i => '<figure><img loading="lazy" src="'+esc(i.u)+'" alt="'+esc(i.c)+'">'+(i.c ? '<figcaption>'+esc(i.c)+'</figcaption>' : '')+'</figure>').join('')+'</div>' : '';
-  const noDate = v && !v.date;
-  const dateFields = '<label for="vd"'+(v ? '' : ' style="margin-top:0"')+'>Date visited</label><input type="date" id="vd" value="'+esc(v ? (v.date || '') : today())+'"'+(noDate ? ' disabled' : '')+'>'+
-    '<label class="chk"><input type="checkbox" id="vnodate"'+(noDate ? ' checked' : '')+'> Date unknown</label>';
-  const visitBox = v
-    ? '<div class="box"><b>✓ Visited'+(v.date ? ' '+esc(fmtDate(v.date)) : '')+'</b>'+dateFields+'<label for="vn">Notes</label><textarea id="vn">'+esc(v.notes || '')+'</textarea><div class="row" style="margin-top:10px"><button class="btn" id="vsave">Save</button><button class="btn warn" id="vdel">Remove visit</button></div></div>'
-    : '<div class="box">'+dateFields+'<label for="vn">Notes</label><textarea id="vn" placeholder="Trail, weather, who you were with…"></textarea><button class="btn full" id="vsave" style="margin-top:10px">Mark visited</button></div>';
+  const editing = v && editI != null && v.trips[editI];
+  const ed = editing ? v.trips[editI] : null;
+  const noDate = ed ? !ed.d : false;
+  const form = '<div id="vform">'+
+    '<label for="vd" style="margin-top:'+(v ? '14px' : '0')+'">'+(editing ? 'Edit visit' : (v ? 'Log another visit' : 'Date visited'))+'</label>'+
+    '<input type="date" id="vd" value="'+esc(ed ? (ed.d || '') : today())+'"'+(noDate ? ' disabled' : '')+'>'+
+    '<label class="chk"><input type="checkbox" id="vnodate"'+(noDate ? ' checked' : '')+'> Date unknown</label>'+
+    '<label for="vn">Notes</label><textarea id="vn" placeholder="Trail, weather, who you were with…">'+esc(ed ? ed.n || '' : '')+'</textarea>'+
+    '<div class="row" style="margin-top:10px"><button class="btn'+(editing ? '' : ' full')+'" id="vsave">'+(editing ? 'Save changes' : (v ? 'Log visit' : 'Mark visited'))+'</button>'+(editing ? '<button class="btn alt" id="vcancel">Cancel</button>' : '')+'</div></div>';
+  const tripList = v ? '<b>✓ Visited '+(v.trips.length === 1 ? 'once' : v.trips.length+' times')+'</b>'+
+    v.trips.map((x, i) => '<div class="todo"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><b>'+(x.d ? esc(fmtDate(x.d)) : 'Date unknown')+'</b>'+
+      '<span class="row" style="flex-wrap:nowrap;gap:6px"><button class="btn alt" data-edit="'+i+'" style="padding:8px 12px">Edit</button><button class="btn alt" data-rm="'+i+'" style="padding:8px 12px">Remove</button></span></div>'+
+      (x.n ? '<div class="note" style="margin:4px 0 0;white-space:pre-wrap">'+esc(x.n)+'</div>' : '')+'</div>').join('') : '';
+  const visitBox = '<div class="box">'+tripList+form+'</div>';
   const toggles = '<div class="row" style="margin-top:10px"><button class="btn tog'+(favs[id] ? ' on' : '')+'" id="tfav">'+(favs[id] ? '♥ Favorite' : '♡ Favorite')+'</button><button class="btn tog w'+(wants[id] ? ' on' : '')+'" id="twant">'+(wants[id] ? '✓ Want to go' : '+ Want to go')+'</button></div>';
   const hrs = (p.hours || []).map(h => '<div class="box"><b>'+esc(h.n)+'</b>'+(h.d ? '<p class="note">'+esc(h.d)+'</p>' : '')+hoursTable(h.s)+'</div>').join('');
   sh.innerHTML =
@@ -600,14 +639,23 @@ function openDetail(id){
   $('#close').onclick = closeDetail;
   $('#vnodate').onchange = e => { $('#vd').disabled = e.target.checked; };
   $('#vsave').onclick = () => {
-    const nd = $('#vnodate').checked;
-    visits[id] = {date: nd ? '' : ($('#vd').value || today()), notes: $('#vn').value, ...snap(p)};
+    const trip = {d: $('#vnodate').checked ? '' : ($('#vd').value || today()), n: $('#vn').value.trim(), t: Date.now()};
+    const cur = visits[id];
+    let trips = cur ? cur.trips.slice() : [];
+    if(editing){ trip.t = ed.t || 0; trips[editI] = trip; } else trips.push(trip);
+    visits[id] = normV({...(cur || {}), ...snap(p), trips});
     LS.set('visits', visits); openDetail(id); refreshViews();
   };
+  const cancel = $('#vcancel'); if(cancel) cancel.onclick = () => openDetail(id);
+  document.querySelectorAll('#sheet [data-edit]').forEach(b => b.onclick = () => { openDetail(id, +b.dataset.edit); setTimeout(() => $('#vform').scrollIntoView({block: 'center'}), 30); });
+  document.querySelectorAll('#sheet [data-rm]').forEach(b => b.onclick = () => {
+    if(!b.dataset.sure){ b.dataset.sure = 1; b.textContent = 'Tap again'; b.classList.add('warn'); return; }
+    const cur = visits[id]; cur.trips.splice(+b.dataset.rm, 1);
+    if(cur.trips.length) normV(cur); else delete visits[id];
+    LS.set('visits', visits); openDetail(id); refreshViews();
+  });
   $('#tfav').onclick = () => { if(favs[id]) delete favs[id]; else favs[id] = snap(p); LS.set('favs', favs); openDetail(id); refreshViews(); };
   $('#twant').onclick = () => { if(wants[id]) delete wants[id]; else wants[id] = snap(p); LS.set('wants', wants); openDetail(id); refreshViews(); };
-  const del = $('#vdel');
-  if(del) del.onclick = () => { if(del.dataset.sure){ delete visits[id]; LS.set('visits', visits); openDetail(id); refreshViews(); } else { del.dataset.sure = 1; del.textContent = 'Tap again to remove'; } };
   if(p.src === 'nps' && keys.nps) loadExtras(p);
 }
 function closeDetail(){ $('#sheet').classList.remove('on'); }
@@ -659,7 +707,14 @@ $('#exportBtn').onclick = () => {
 $('#importFile').onchange = async e => {
   const f = e.target.files[0]; if(!f) return;
   try{ const j = JSON.parse(await f.text()); if(!j.visits) throw 0;
-    Object.assign(visits, j.visits); Object.assign(favs, j.favs || {}); Object.assign(wants, j.wants || {});
+    Object.entries(j.visits).forEach(([id, v]) => {
+      normV(v);
+      if(!visits[id]){ visits[id] = v; return; }
+      const seenT = new Set(visits[id].trips.map(x => x.d + '|' + (x.n || '')));
+      v.trips.forEach(x => { if(!seenT.has(x.d + '|' + (x.n || ''))) visits[id].trips.push(x); });
+      normV(visits[id]);
+    });
+    Object.assign(favs, j.favs || {}); Object.assign(wants, j.wants || {});
     LS.set('visits', visits); LS.set('favs', favs); LS.set('wants', wants); refreshViews();
     alertMsg('Imported ' + Object.keys(j.visits).length + ' visits, ' + Object.keys(j.favs || {}).length + ' favorites, ' + Object.keys(j.wants || {}).length + ' want-to-go.'); }
   catch(err){ alertMsg('That file didn\'t look like a backup from this app.'); }
