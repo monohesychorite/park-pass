@@ -143,9 +143,13 @@ const miles = (a, b, c, d) => { const R = 3958.8, r = Math.PI/180; const x = Mat
 const keys = {nps:'rwcKPfB9QFGbHcWGdGLMjBwKtG7fWbt6MNfbKzcQ', ridb:'7f8bb7ae-75b1-4c0d-996e-e63aaf1db3bb'};
 let visits = LS.get('visits', {});
 let parks = LS.get('npsParks', null);
+if(parks) parks.list.forEach(p => { if(p.code === 'chir' && /Monument/.test(p.name)){ p.name = 'Chiricahua National Park'; p.kind = 'National Park'; } });
 let here = LS.get('lastLoc', null);
 let ridbNear = [];
 const byId = new Map();
+/* the 64 national parks by NPS code; Sequoia & Kings Canyon share one record (seki) and count as 2 */
+const NP = {};
+('acad arch badl bibe bisc blca brca cany care cave chis cong crla cuva deva dena drto ever gaar jeff glac glba grca grte grba grsa grsm gumo hale havo hosp isro jotr katm kefj kova lacl lavo maca meve mora neri noca olym pefo pinn redw romo sagu seki shen thro viis voya whsa wica wrst yell yose zion npsa indu chir').split(' ').forEach(c => NP[c] = c === 'seki' ? 2 : 1);
 let map = null, mapLayer = null;
 
 $('#radius').value = String(LS.get('radius', 100));
@@ -174,6 +178,7 @@ async function loadParks(force){
     hours: (p.operatingHours || []).slice(0, 3).map(h => ({n: h.name, d: h.description, s: h.standardHours})),
     acts: (p.activities || []).map(a => a.name)
   }));
+  list.forEach(p => { if(p.code === 'chir' && /Monument/.test(p.name)){ p.name = 'Chiricahua National Park'; p.kind = 'National Park'; } });
   parks = {t: Date.now(), list};
   if(!LS.set('npsParks', parks)) console.warn('Could not cache park list');
 }
@@ -246,11 +251,10 @@ async function locate(){
 function renderVisited(){
   const ids = Object.keys(visits);
   const nps = parks ? parks.list : [];
-  const isNP = p => /National (and State )?Parks?\b/.test(p.kind) && !/Historical|Military|Memorial|Battlefield/.test(p.kind);
-  const np = nps.filter(isNP);
+  const npDone = Object.keys(NP).reduce((n, c) => n + (visits['nps:' + c] ? NP[c] : 0), 0);
   $('#stats').innerHTML =
     '<div class="stat"><b>'+ids.length+'</b><small>places visited</small></div>'+
-    '<div class="stat"><b>'+np.filter(p => visits[p.id]).length+'/'+(np.length || '—')+'</b><small>national parks</small></div>'+
+    '<div class="stat"><b>'+npDone+'/64</b><small>national parks</small></div>'+
     '<div class="stat"><b>'+nps.filter(p => visits[p.id]).length+'/'+(nps.length || '—')+'</b><small>Park Service sites</small></div>';
   const list = ids.map(id => {
     const v = visits[id];
