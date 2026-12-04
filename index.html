@@ -118,12 +118,8 @@ label{display:block;font-weight:600;margin:12px 0 4px}
   </section>
 
   <section id="settings" class="view">
-    <label for="npsKey">NPS API key</label>
-    <input id="npsKey" class="full" autocomplete="off" spellcheck="false">
-    <label for="ridbKey">Recreation.gov (RIDB) API key, optional</label>
-    <input id="ridbKey" class="full" autocomplete="off" spellcheck="false">
-    <p class="note">Adds BLM, Forest Service, Fish &amp; Wildlife, Reclamation and Army Corps sites to Nearby. Get it by signing in at ridb.recreation.gov and opening your profile.</p>
-    <div class="row"><button class="btn" id="saveKeys">Save keys</button><button class="btn alt" id="refresh">Refresh park data</button></div>
+    <p class="note">Park data is saved on your phone and refreshes weekly. Tap below to refresh it now.</p>
+    <div class="row"><button class="btn" id="refresh">Refresh park data</button></div>
     <div id="setMsg" class="note"></div>
   </section>
 </main>
@@ -144,10 +140,7 @@ const today = () => { const t = new Date(); return t.getFullYear()+'-'+String(t.
 const fmtDate = s => { if(!s) return ''; const [y,m,d] = s.split('-').map(Number); return new Date(y, m-1, d).toLocaleDateString(undefined, {year:'numeric', month:'short', day:'numeric'}); };
 const miles = (a, b, c, d) => { const R = 3958.8, r = Math.PI/180; const x = Math.sin((c-a)*r/2)**2 + Math.cos(a*r)*Math.cos(c*r)*Math.sin((d-b)*r/2)**2; return 2*R*Math.asin(Math.sqrt(x)); };
 
-const BUILT_IN = {nps:'rwcKPfB9QFGbHcWGdGLMjBwKtG7fWbt6MNfbKzcQ', ridb:''};
-let keys = LS.get('keys', {nps:'', ridb:''});
-if(!keys.nps) keys.nps = BUILT_IN.nps;
-if(!keys.ridb) keys.ridb = BUILT_IN.ridb;
+const keys = {nps:'rwcKPfB9QFGbHcWGdGLMjBwKtG7fWbt6MNfbKzcQ', ridb:'7f8bb7ae-75b1-4c0d-996e-e63aaf1db3bb'};
 let visits = LS.get('visits', {});
 let parks = LS.get('npsParks', null);
 let here = LS.get('lastLoc', null);
@@ -156,8 +149,6 @@ const byId = new Map();
 let map = null, mapLayer = null;
 
 $('#radius').value = String(LS.get('radius', 100));
-$('#npsKey').value = keys.nps || '';
-$('#ridbKey').value = keys.ridb || '';
 
 /* ---------- data ---------- */
 async function nps(path, params){
@@ -167,7 +158,6 @@ async function nps(path, params){
   return r.json();
 }
 async function loadParks(force){
-  if(!keys.nps) throw new Error('Add your NPS API key in Settings first.');
   if(parks && !force && Date.now() - parks.t < 7*864e5) return;
   $('#nearMsg').textContent = 'Downloading Park Service sites (first time takes a few seconds)…';
   let all = [], start = 0, total = 1;
@@ -271,7 +261,7 @@ function renderVisited(){
 
 function renderSearch(){
   const q = $('#q').value.trim().toLowerCase();
-  if(!parks || q.length < 2){ $('#searchList').innerHTML = parks ? '' : '<p class="note">Add your NPS key in Settings, then tap Find near me once to download the park list.</p>'; return; }
+  if(!parks || q.length < 2){ $('#searchList').innerHTML = parks ? '' : '<p class="note">Tap Find near me on the Nearby tab once to download the park list.</p>'; return; }
   let list = parks.list.filter(p => p.name.toLowerCase().includes(q) || (p.states || '').toLowerCase().split(',').includes(q) || p.kind.toLowerCase().includes(q));
   if(here) list.sort((a, b) => miles(here.lat, here.lon, a.lat || 0, a.lon || 0) - miles(here.lat, here.lon, b.lat || 0, b.lon || 0));
   $('#searchList').innerHTML = list.slice(0, 60).map(card).join('') || '<p class="note">No matches.</p>';
@@ -378,10 +368,6 @@ $('#locate').onclick = locate;
 $('#radius').onchange = () => { LS.set('radius', +$('#radius').value); if(here) locate(); };
 $('#filter').onchange = renderNear;
 $('#q').oninput = renderSearch;
-$('#saveKeys').onclick = () => {
-  keys = {nps: $('#npsKey').value.trim(), ridb: $('#ridbKey').value.trim()};
-  LS.set('keys', keys); $('#setMsg').textContent = 'Saved.';
-};
 $('#refresh').onclick = async () => {
   $('#setMsg').textContent = 'Refreshing…';
   try{ await loadParks(true); $('#setMsg').textContent = 'Updated ' + parks.list.length + ' Park Service sites.'; refreshViews(); }
@@ -400,10 +386,7 @@ $('#importFile').onchange = async e => {
 function alertMsg(t){ const n = document.createElement('p'); n.className = 'note'; n.textContent = t; $('#visited').append(n); setTimeout(() => n.remove(), 4000); }
 window.addEventListener('keydown', e => { if(e.key === 'Escape') closeDetail(); });
 
-if(!keys.nps){
-  document.querySelector('nav button[data-v=settings]').click();
-  $('#setMsg').textContent = 'Paste your NPS API key above and tap Save, then go to Nearby.';
-} else if(here && parks){ renderNear(); $('#nearMsg').textContent = 'Showing results from your last location. Tap Find near me to update.'; }
+if(here && parks){ renderNear(); $('#nearMsg').textContent = 'Showing results from your last location. Tap Find near me to update.'; }
 else { locate(); }
 }
 </script>
