@@ -381,12 +381,18 @@ function nameMatches(q){
   const words = q.split(/\s+/).filter(Boolean);
   return parks.list.filter(p => { const n = p.name.toLowerCase(); return words.every(w => n.includes(w)); });
 }
+/* search results are kept as data so they can be redrawn (e.g. after logging a visit) without losing them */
+let searchParts = [];
+function paintSearch(){
+  $('#searchList').innerHTML = searchParts.map(x => x.html != null ? x.html : (x.list.length ? section(x.title, x.list, x.o) : '')).join('');
+}
+function setSearch(parts){ searchParts = parts; paintSearch(); }
 function renderSearch(){
   const q = $('#q').value.trim().toLowerCase();
-  if(!parks){ $('#searchList').innerHTML = '<p class="note">Tap Find near me on the Nearby tab once to download the park list.</p>'; return; }
-  if(q.length < 2){ $('#searchList').innerHTML = ''; return; }
-  const m = nameMatches(q).slice(0, 40);
-  $('#searchList').innerHTML = m.length ? section('Parks matching “'+$('#q').value.trim()+'”', m) : '';
+  searchSeq++;
+  if(!parks) return setSearch([{html: '<p class="note">Tap Find near me on the Nearby tab once to download the park list.</p>'}]);
+  if(q.length < 2) return setSearch([]);
+  setSearch([{title: 'Parks matching “'+$('#q').value.trim()+'”', list: nameMatches(q).slice(0, 40)}]);
 }
 let searchSeq = 0;
 async function doSearch(){
@@ -394,21 +400,21 @@ async function doSearch(){
   if(raw.length < 2) return;
   const msg = $('#sMsg'); msg.className = 'note';
   try{ await loadParks(false); }catch(e){ msg.className = 'err'; msg.textContent = e.message; return; }
-  let html = '';
   const st = STATES[q] || (q.length === 2 && Object.values(STATES).includes(q.toUpperCase()) ? q.toUpperCase() : null);
   if(st){
     const inState = parks.list.filter(p => (p.states || '').split(',').includes(st)).sort((a, b) => a.name.localeCompare(b.name));
-    $('#searchList').innerHTML = inState.length ? section('Park Service sites in '+raw, inState) : '<p class="note">No Park Service sites found in '+esc(raw)+'.</p>';
+    setSearch(inState.length ? [{title: 'Park Service sites in '+raw, list: inState}] : [{html: '<p class="note">No Park Service sites found in '+esc(raw)+'.</p>'}]);
     msg.textContent = inState.length + ' sites. Search a town in '+raw+' to include BLM, Forest Service and other sites.';
     return;
   }
   const names = nameMatches(q);
-  if(names.length) html += section('Parks matching “'+raw+'”', names.slice(0, 40));
-  $('#searchList').innerHTML = html;
+  const nameSec = {title: 'Parks matching “'+raw+'”', list: names.slice(0, 40)};
+  const otherSec = {title: 'Other pass sites matching “'+raw+'”', list: []};
+  setSearch([nameSec, otherSec]);
   msg.textContent = 'Searching BLM, Forest Service and other sites…';
   const other = await fetchOthers({name: raw});
   if(seq !== searchSeq) return;
-  if(other.list.length){ html += section('Other pass sites matching “'+raw+'”', other.list.slice(0, 40)); $('#searchList').innerHTML = html; }
+  otherSec.list = other.list.slice(0, 40); paintSearch();
   let errNote = other.err;
   msg.textContent = 'Looking up '+raw+'…';
   let place = null;
@@ -424,11 +430,11 @@ async function doSearch(){
   let near = parks.list.filter(p => p.lat && miles(place.lat, place.lon, p.lat, p.lon) <= rad);
   msg.textContent = 'Checking other pass sites near '+place.label+'…';
   const near2 = await fetchOthers({lat: place.lat, lon: place.lon, radius: rad});
-  const rid = near2.list; errNote = errNote || near2.err;
+  errNote = errNote || near2.err;
   if(seq !== searchSeq) return;
-  near = near.concat(rid).sort((a, b) => miles(place.lat, place.lon, a.lat, a.lon) - miles(place.lat, place.lon, b.lat, b.lon));
-  const nearHtml = near.length ? section('Within '+rad+' miles of '+place.label, near, place) : '<h2>Near '+esc(place.label)+'</h2><p class="note">No pass sites within '+rad+' miles. Try a bigger radius.</p>';
-  $('#searchList').innerHTML = nameHits && nameHits <= 5 ? html + nearHtml : nearHtml + html;
+  near = near.concat(near2.list).sort((a, b) => miles(place.lat, place.lon, a.lat, a.lon) - miles(place.lat, place.lon, b.lat, b.lon));
+  const nearSec = near.length ? {title: 'Within '+rad+' miles of '+place.label, list: near, o: place} : {html: '<h2>Near '+esc(place.label)+'</h2><p class="note">No pass sites within '+rad+' miles. Try a bigger radius.</p>'};
+  setSearch(nameHits && nameHits <= 5 ? [nameSec, otherSec, nearSec] : [nearSec, nameSec, otherSec]);
   msg.className = errNote ? 'err' : 'note'; msg.textContent = errNote;
 }
 
@@ -557,7 +563,7 @@ async function loadExtras(p){
 }
 
 /* ---------- views & events ---------- */
-function refreshViews(){ renderNear(); renderVisited(); renderSearch(); if(map) drawMap(); }
+function refreshViews(){ renderNear(); renderVisited(); paintSearch(); if(map) drawMap(); }
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
   document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
   document.querySelectorAll('.view').forEach(x => x.classList.toggle('on', x.id === b.dataset.v));
