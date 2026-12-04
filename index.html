@@ -113,8 +113,13 @@ label{display:block;font-weight:600;margin:12px 0 4px}
   </section>
 
   <section id="search" class="view">
-    <input id="q" class="full" type="search" placeholder="Search Park Service sites by name or state (e.g. Harpers, NM)">
-    <div id="searchList" class="list"></div>
+    <form id="sform" class="row" autocomplete="off">
+      <input id="q" type="search" enterkeyhint="search" placeholder="Park, town, zip code or state" style="flex:1 1 220px">
+      <select id="sradius" aria-label="Radius"><option value="25">25 mi</option><option value="50" selected>50 mi</option><option value="100">100 mi</option><option value="200">200 mi</option></select>
+      <button class="btn" type="submit">Search</button>
+    </form>
+    <div id="sMsg" class="note">Examples: Harpers Ferry, Inwood WV, 88001, New Mexico.</div>
+    <div id="searchList"></div>
   </section>
 
   <section id="settings" class="view">
@@ -184,12 +189,15 @@ async function loadParks(force){
 }
 async function loadRidb(lat, lon, radius){
   ridbNear = [];
-  if(!keys.ridb) return;
+  ridbNear = await fetchRidb(lat, lon, radius);
+}
+async function fetchRidb(lat, lon, radius){
+  if(!keys.ridb) return [];
   const u = 'https://ridb.recreation.gov/api/v1/recareas?' + new URLSearchParams({latitude: lat, longitude: lon, radius, limit: 50, full: 'true', apikey: keys.ridb});
   const r = await fetch(u, {headers: {accept: 'application/json'}});
   if(!r.ok) throw new Error('Recreation.gov error ' + r.status);
   const j = await r.json();
-  ridbNear = (j.RECDATA || []).map(a => {
+  return (j.RECDATA || []).map(a => {
     const org = (a.ORGANIZATION || [])[0] || {};
     return {
       id: 'ridb:' + a.RecAreaID, src: 'ridb', name: a.RecAreaName, kind: org.OrgName || 'Federal recreation area',
@@ -203,17 +211,19 @@ async function loadRidb(lat, lon, radius){
 }
 
 /* ---------- rendering ---------- */
-function card(p){
+function card(p, o){
+  o = o || here;
   byId.set(p.id, p);
   const v = visits[p.id];
   const img = p.imgs && p.imgs[0] ? '<img loading="lazy" src="'+esc(p.imgs[0].u)+'" alt="">' : (v && v.img ? '<img loading="lazy" src="'+esc(v.img)+'" alt="">' : '<div class="ph">No photo</div>');
-  const d = here && p.lat ? Math.round(miles(here.lat, here.lon, p.lat, p.lon)) + ' mi' : '';
+  const d = o && p.lat ? Math.round(miles(o.lat, o.lon, p.lat, p.lon)) + ' mi' : '';
   return '<div class="item" data-id="'+esc(p.id)+'">'+img+'<div><b>'+esc(p.name)+'</b><small>'+esc(p.kind)+(p.states ? ' · '+esc(p.states.replace(/,/g, ', ')) : '')+'</small><br>'+
     (v ? '<span class="tag">Visited '+esc(fmtDate(v.date))+'</span>' : (p.src === 'ridb' ? '<span class="tag ridb">Pass site</span>' : ''))+
     '</div><div class="dist">'+d+'</div></div>';
 }
 function bindList(el){ el.onclick = e => { const it = e.target.closest('.item'); if(it) openDetail(it.dataset.id); }; }
-['#nearList', '#visList', '#searchList'].forEach(s => bindList($(s)));
+['#nearList', '#visList'].forEach(s => bindList($(s)));
+bindList($('#searchList'));
 
 function renderNear(){
   if(!here || !parks){ $('#nearList').innerHTML = ''; return; }
@@ -222,7 +232,7 @@ function renderNear(){
   if(f === 'new') list = list.filter(p => !visits[p.id]);
   if(f === 'done') list = list.filter(p => visits[p.id]);
   list.sort((a, b) => miles(here.lat, here.lon, a.lat, a.lon) - miles(here.lat, here.lon, b.lat, b.lon));
-  $('#nearList').innerHTML = list.length ? list.map(card).join('') : '<p class="note">No sites within '+rad+' miles. Try a bigger radius.</p>';
+  $('#nearList').innerHTML = list.length ? list.map(p => card(p)).join('') : '<p class="note">No sites within '+rad+' miles. Try a bigger radius.</p>';
 }
 
 async function locate(){
@@ -260,15 +270,58 @@ function renderVisited(){
     const v = visits[id];
     return nps.find(p => p.id === id) || {id, src: id.split(':')[0], name: v.name, kind: v.kind, lat: v.lat, lon: v.lon, imgs: v.img ? [{u: v.img}] : [], ...(v.full || {})};
   }).sort((a, b) => (visits[b.id].date || '').localeCompare(visits[a.id].date || ''));
-  $('#visList').innerHTML = list.length ? list.map(card).join('') : '<p class="note">Nothing logged yet. Open a site and tap “Mark visited.”</p>';
+  $('#visList').innerHTML = list.length ? list.map(p => card(p)).join('') : '<p class="note">Nothing logged yet. Open a site and tap “Mark visited.”</p>';
 }
 
+const STATES = {alabama:'AL',alaska:'AK',arizona:'AZ',arkansas:'AR',california:'CA',colorado:'CO',connecticut:'CT',delaware:'DE','district of columbia':'DC',florida:'FL',georgia:'GA',hawaii:'HI',idaho:'ID',illinois:'IL',indiana:'IN',iowa:'IA',kansas:'KS',kentucky:'KY',louisiana:'LA',maine:'ME',maryland:'MD',massachusetts:'MA',michigan:'MI',minnesota:'MN',mississippi:'MS',missouri:'MO',montana:'MT',nebraska:'NE',nevada:'NV','new hampshire':'NH','new jersey':'NJ','new mexico':'NM','new york':'NY','north carolina':'NC','north dakota':'ND',ohio:'OH',oklahoma:'OK',oregon:'OR',pennsylvania:'PA','rhode island':'RI','south carolina':'SC','south dakota':'SD',tennessee:'TN',texas:'TX',utah:'UT',vermont:'VT',virginia:'VA',washington:'WA','west virginia':'WV',wisconsin:'WI',wyoming:'WY','puerto rico':'PR','virgin islands':'VI','american samoa':'AS',guam:'GU'};
+const section = (title, list, o) => '<h2>'+esc(title)+'</h2><div class="list">'+list.map(p => card(p, o)).join('')+'</div>';
+function nameMatches(q){
+  const words = q.split(/\s+/).filter(Boolean);
+  return parks.list.filter(p => { const n = p.name.toLowerCase(); return words.every(w => n.includes(w)); });
+}
 function renderSearch(){
   const q = $('#q').value.trim().toLowerCase();
-  if(!parks || q.length < 2){ $('#searchList').innerHTML = parks ? '' : '<p class="note">Tap Find near me on the Nearby tab once to download the park list.</p>'; return; }
-  let list = parks.list.filter(p => p.name.toLowerCase().includes(q) || (p.states || '').toLowerCase().split(',').includes(q) || p.kind.toLowerCase().includes(q));
-  if(here) list.sort((a, b) => miles(here.lat, here.lon, a.lat || 0, a.lon || 0) - miles(here.lat, here.lon, b.lat || 0, b.lon || 0));
-  $('#searchList').innerHTML = list.slice(0, 60).map(card).join('') || '<p class="note">No matches.</p>';
+  if(!parks){ $('#searchList').innerHTML = '<p class="note">Tap Find near me on the Nearby tab once to download the park list.</p>'; return; }
+  if(q.length < 2){ $('#searchList').innerHTML = ''; return; }
+  const m = nameMatches(q).slice(0, 40);
+  $('#searchList').innerHTML = m.length ? section('Parks matching “'+$('#q').value.trim()+'”', m) : '';
+}
+let searchSeq = 0;
+async function doSearch(){
+  const raw = $('#q').value.trim(), q = raw.toLowerCase(), seq = ++searchSeq;
+  if(raw.length < 2) return;
+  const msg = $('#sMsg'); msg.className = 'note';
+  try{ await loadParks(false); }catch(e){ msg.className = 'err'; msg.textContent = e.message; return; }
+  let html = '';
+  const st = STATES[q] || (q.length === 2 && Object.values(STATES).includes(q.toUpperCase()) ? q.toUpperCase() : null);
+  if(st){
+    const inState = parks.list.filter(p => (p.states || '').split(',').includes(st)).sort((a, b) => a.name.localeCompare(b.name));
+    $('#searchList').innerHTML = inState.length ? section('Park Service sites in '+raw, inState) : '<p class="note">No Park Service sites found in '+esc(raw)+'.</p>';
+    msg.textContent = inState.length + ' sites. Search a town in '+raw+' to include BLM, Forest Service and other sites.';
+    return;
+  }
+  const names = nameMatches(q);
+  if(names.length) html += section('Parks matching “'+raw+'”', names.slice(0, 40));
+  $('#searchList').innerHTML = html;
+  msg.textContent = 'Looking up '+raw+'…';
+  let place = null;
+  try{
+    const r = await fetch('https://nominatim.openstreetmap.org/search?' + new URLSearchParams({format: 'jsonv2', limit: 1, countrycodes: 'us,pr,vi,gu,as', q: raw}));
+    const j = r.ok ? await r.json() : [];
+    if(j[0]) place = {lat: +j[0].lat, lon: +j[0].lon, label: j[0].display_name.split(',').slice(0, 3).join(',')};
+  }catch(e){}
+  if(seq !== searchSeq) return;
+  if(!place){ msg.textContent = names.length ? '' : 'No parks or places found for “'+raw+'”.'; return; }
+  const rad = +$('#sradius').value;
+  let near = parks.list.filter(p => p.lat && miles(place.lat, place.lon, p.lat, p.lon) <= rad);
+  msg.textContent = 'Checking other pass sites near '+place.label+'…';
+  let rid = [];
+  try{ rid = (await fetchRidb(place.lat, place.lon, rad)).filter(p => miles(place.lat, place.lon, p.lat, p.lon) <= rad); }catch(e){}
+  if(seq !== searchSeq) return;
+  near = near.concat(rid).sort((a, b) => miles(place.lat, place.lon, a.lat, a.lon) - miles(place.lat, place.lon, b.lat, b.lon));
+  const nearHtml = near.length ? section('Within '+rad+' miles of '+place.label, near, place) : '<h2>Near '+esc(place.label)+'</h2><p class="note">No pass sites within '+rad+' miles. Try a bigger radius.</p>';
+  $('#searchList').innerHTML = names.length && names.length <= 5 ? html + nearHtml : nearHtml + html;
+  msg.textContent = '';
 }
 
 /* ---------- map ---------- */
@@ -372,6 +425,8 @@ $('#locate').onclick = locate;
 $('#radius').onchange = () => { LS.set('radius', +$('#radius').value); if(here) locate(); };
 $('#filter').onchange = renderNear;
 $('#q').oninput = renderSearch;
+$('#sform').onsubmit = e => { e.preventDefault(); $('#q').blur(); doSearch(); };
+$('#sradius').onchange = () => { if($('#q').value.trim().length > 1) doSearch(); };
 $('#refresh').onclick = async () => {
   $('#setMsg').textContent = 'Refreshing…';
   try{ await loadParks(true); $('#setMsg').textContent = 'Updated ' + parks.list.length + ' Park Service sites.'; refreshViews(); }
