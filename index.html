@@ -40,7 +40,9 @@ textarea{width:100%;min-height:80px}
 .item small{color:var(--mute)}
 .dist{margin-left:auto;text-align:right;white-space:nowrap;font-weight:600}
 .tag{display:inline-block;font-size:12px;font-weight:700;color:#fff;background:var(--ok);border-radius:99px;padding:1px 8px;margin-top:3px}
-.tag.ridb{background:var(--sand)}
+.tag.nps{background:#7a4a2a}.tag.oth{background:#d9741f}.tag.vis{background:var(--ok)}
+.item{border-left:6px solid var(--line)}.item.nps{border-left-color:#7a4a2a}.item.oth{border-left-color:#d9741f}.item.vis{border-left-color:var(--ok)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;color:var(--mute);margin:4px 0}.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:-1px}
 h2{font-size:18px;margin:22px 0 8px}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;text-align:center}
@@ -109,7 +111,8 @@ label{display:block;font-weight:600;margin:12px 0 4px}
   </section>
 
   <section id="mapv" class="view">
-    <div class="note">Green = visited · grey = Park Service sites · orange = other pass sites near you</div>
+    <div class="legend"><span><b style="color:#d62828">★</b> You</span><span><i style="background:#7a4a2a"></i>Park Service</span><span><i style="background:#d9741f"></i>BLM, Forest Service &amp; other</span><span><i style="background:#2f7d4f"></i>Visited</span></div>
+    <div id="mapMsg" class="note"></div>
     <div id="map"></div>
   </section>
 
@@ -190,6 +193,7 @@ async function loadParks(force){
 }
 /* Other pass sites: Recreation.gov (all agencies) plus BLM's own recreation-site service as a backup */
 let otherErr = '';
+const otherSeen = new Map();
 async function loadRidb(lat, lon, radius){
   const r = await fetchOthers({lat, lon, radius});
   ridbNear = r.list; otherErr = r.err;
@@ -201,6 +205,8 @@ async function fetchOthers(o){
     if(r.status === 'rejected'){ errs.push((i ? 'BLM' : 'Recreation.gov') + ': ' + (r.reason && r.reason.message || 'failed')); return; }
     r.value.forEach(p => { const k = p.id; const prev = seen.get(k); if(!prev || (!(prev.imgs || []).length && (p.imgs || []).length)) seen.set(k, p); });
   });
+  seen.forEach((p, k) => { const prev = otherSeen.get(k); if(!prev || (!(prev.imgs || []).length && (p.imgs || []).length)) otherSeen.set(k, p); });
+  if(map) addOthersToMap();
   const list = [...seen.values()].filter(p => !o.radius || miles(o.lat, o.lon, p.lat, p.lon) <= o.radius);
   const ridbBad = res[0].status === 'rejected', blmBad = res[1].status === 'rejected';
   const err = ridbBad && blmBad ? 'Couldn\'t load BLM / Forest Service sites (' + errs.join('; ') + ').'
@@ -247,14 +253,25 @@ async function fetchBlm(o){
 }
 
 /* ---------- rendering ---------- */
+const AGENCY_FULL = {'Park Service': 'National Park Service', 'Forest Service': 'U.S. Forest Service', 'BLM': 'Bureau of Land Management', 'Fish & Wildlife': 'U.S. Fish & Wildlife Service', 'Army Corps': 'U.S. Army Corps of Engineers', 'Reclamation': 'Bureau of Reclamation', 'other federal': 'Federal recreation site'};
+const TYPES = [[/National Monument/i, 'National Monument'], [/National Conservation Area|\bNCA\b/i, 'National Conservation Area'], [/National Grassland/i, 'National Grassland'], [/National Forest/i, 'National Forest'], [/Wilderness/i, 'Wilderness'], [/Wildlife Refuge|\bNWR\b/i, 'Wildlife Refuge'], [/Fish Hatchery/i, 'Fish Hatchery'], [/Campground|\bCamp\b|\bCG\b/i, 'Campground'], [/Visitor Center|Information Center|Ranger Station/i, 'Visitor center'], [/Trailhead|\bTrail\b/i, 'Trail'], [/Lake|Reservoir|\bDam\b/i, 'Lake / reservoir'], [/River|Creek|Canyon/i, 'River / canyon area'], [/Byway|Back Country/i, 'Scenic byway'], [/Picnic|Day Use/i, 'Day-use area'], [/Recreation Area|Rec Area|SRMA/i, 'Recreation area'], [/Natural Area|Scenic Area|Area\b/i, 'Natural area']];
+function siteType(p){
+  if(p.src === 'nps') return p.kind || 'Park Service site';
+  for(const [re, name] of TYPES) if(re.test(p.name || '')) return name;
+  return 'Recreation site';
+}
+const cls = p => visits[p.id] ? 'vis' : (p.src === 'nps' ? 'nps' : 'oth');
+const MAPCOL = {vis: '#2f7d4f', nps: '#7a4a2a', oth: '#d9741f'};
+
 function card(p, o){
   o = o || here;
   byId.set(p.id, p);
   const v = visits[p.id];
   const img = p.imgs && p.imgs[0] ? '<img loading="lazy" src="'+esc(p.imgs[0].u)+'" alt="">' : (v && v.img ? '<img loading="lazy" src="'+esc(v.img)+'" alt="">' : '<div class="ph">No photo</div>');
   const d = o && p.lat ? Math.round(miles(o.lat, o.lon, p.lat, p.lon)) + ' mi' : '';
-  return '<div class="item" data-id="'+esc(p.id)+'">'+img+'<div><b>'+esc(p.name)+'</b><small>'+esc(p.kind)+(p.states ? ' · '+esc(p.states.replace(/,/g, ', ')) : '')+'</small><br>'+
-    (v ? '<span class="tag">Visited '+esc(fmtDate(v.date))+'</span>' : (p.src === 'ridb' ? '<span class="tag ridb">Pass site</span>' : ''))+
+  const c = cls(p);
+  return '<div class="item '+c+'" data-id="'+esc(p.id)+'">'+img+'<div><b>'+esc(p.name)+'</b><small>'+esc(AGENCY_FULL[agency(p)])+(p.states ? ' · '+esc(p.states.replace(/,/g, ', ')) : '')+'</small><br>'+
+    '<span class="tag '+c+'">'+esc(siteType(p))+(v ? ' · visited '+esc(fmtDate(v.date)) : '')+'</span>'+
     '</div><div class="dist">'+d+'</div></div>';
 }
 function bindList(el){ el.onclick = e => { const it = e.target.closest('.item'); if(it) openDetail(it.dataset.id); }; }
@@ -380,30 +397,58 @@ async function doSearch(){
 }
 
 /* ---------- map ---------- */
+let otherLayer = null, drawnOther = new Set(), mapTimer = null;
+const STAR = L => L.divIcon({className: '', iconSize: [30, 30], iconAnchor: [15, 15], html: '<svg width="30" height="30" viewBox="0 0 24 24"><path d="M12 1.8l3 6.6 7.2.8-5.4 4.9 1.5 7.1L12 17.6l-6.3 3.6 1.5-7.1L1.8 9.2 9 8.4z" fill="#d62828" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>'});
+function popupFor(p){
+  const el = document.createElement('div');
+  const b = document.createElement('b'); b.textContent = p.name;
+  const s = document.createElement('div'); s.textContent = siteType(p) + ' · ' + AGENCY_FULL[agency(p)]; s.style.fontSize = '12px';
+  const btn = document.createElement('button'); btn.className = 'btn'; btn.textContent = 'Open'; btn.style.marginTop = '6px';
+  btn.onclick = () => openDetail(p.id);
+  el.append(b, s, btn);
+  return el;
+}
+function marker(p, layer){
+  if(!p.lat || !p.lon) return;
+  byId.set(p.id, p);
+  const c = cls(p);
+  L.circleMarker([p.lat, p.lon], {radius: c === 'vis' ? 8 : 6, color: '#fff', weight: 1.5, fillColor: MAPCOL[c], fillOpacity: .95}).bindPopup(popupFor(p)).addTo(layer);
+}
+function addOthersToMap(){
+  if(!map || !otherLayer) return;
+  otherSeen.forEach((p, id) => { if(!drawnOther.has(id) && !visits[id]){ drawnOther.add(id); marker(p, otherLayer); } });
+}
 function drawMap(){
   if(typeof L === 'undefined'){ $('#map').innerHTML = '<p class="note" style="padding:12px">Map library didn\'t load. Check your connection.</p>'; return; }
   if(!map){
     map = L.map('map', {zoomControl: true}).setView(here ? [here.lat, here.lon] : [39.5, -98.5], here ? 7 : 4);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 18, attribution: '&copy; OpenStreetMap contributors'}).addTo(map);
+    map.on('moveend', () => { clearTimeout(mapTimer); mapTimer = setTimeout(loadMapArea, 700); });
   }
   if(mapLayer) mapLayer.remove();
+  if(otherLayer) otherLayer.remove();
   mapLayer = L.layerGroup().addTo(map);
-  const add = (p, color, r) => {
-    if(!p.lat || !p.lon) return;
-    byId.set(p.id, p);
-    const el = document.createElement('div');
-    const b = document.createElement('b'); b.textContent = p.name;
-    const s = document.createElement('div'); s.textContent = p.kind; s.style.fontSize = '12px';
-    const btn = document.createElement('button'); btn.className = 'btn'; btn.textContent = 'Open'; btn.style.marginTop = '6px';
-    btn.onclick = () => openDetail(p.id);
-    el.append(b, s, btn);
-    L.circleMarker([p.lat, p.lon], {radius: r, color: '#fff', weight: 1.5, fillColor: color, fillOpacity: .95}).bindPopup(el).addTo(mapLayer);
-  };
-  (parks ? parks.list : []).forEach(p => add(p, visits[p.id] ? '#2f7d4f' : '#8a948f', visits[p.id] ? 8 : 6));
-  ridbNear.forEach(p => add(p, visits[p.id] ? '#2f7d4f' : '#d9824b', 6));
-  Object.keys(visits).filter(id => id.startsWith('ridb:') && !ridbNear.some(p => p.id === id)).forEach(id => { const v = visits[id]; add({id, src: 'ridb', name: v.name, kind: v.kind, lat: v.lat, lon: v.lon, imgs: v.img ? [{u: v.img}] : [], ...(v.full || {})}, '#2f7d4f', 8); });
-  if(here) L.circleMarker([here.lat, here.lon], {radius: 8, color: '#fff', weight: 2, fillColor: '#2a6fdb', fillOpacity: 1}).bindPopup('You are here').addTo(mapLayer);
-  setTimeout(() => map.invalidateSize(), 50);
+  otherLayer = L.layerGroup().addTo(map);
+  drawnOther = new Set();
+  (parks ? parks.list : []).forEach(p => marker(p, mapLayer));
+  addOthersToMap();
+  Object.keys(visits).filter(id => !id.startsWith('nps:')).forEach(id => { const v = visits[id]; marker(otherSeen.get(id) || {id, src: 'ridb', name: v.name, kind: v.kind, lat: v.lat, lon: v.lon, imgs: v.img ? [{u: v.img}] : [], ...(v.full || {})}, mapLayer); });
+  if(here) L.marker([here.lat, here.lon], {icon: STAR(L), zIndexOffset: 1000}).bindPopup('You are here').addTo(mapLayer);
+  setTimeout(() => { map.invalidateSize(); loadMapArea(); }, 60);
+}
+let mapSeq = 0;
+async function loadMapArea(){
+  if(!map) return;
+  const z = map.getZoom(), msg = $('#mapMsg');
+  if(z < 7){ msg.textContent = 'Zoom in to see BLM, Forest Service and other pass sites in the area.'; return; }
+  const c = map.getCenter(), ne = map.getBounds().getNorthEast();
+  const radius = Math.min(200, Math.ceil(miles(c.lat, c.lng, ne.lat, ne.lng)));
+  const seq = ++mapSeq;
+  msg.textContent = 'Loading pass sites in this area…';
+  const r = await fetchOthers({lat: c.lat, lon: c.lng, radius});
+  if(seq !== mapSeq) return;
+  msg.className = r.err ? 'err' : 'note';
+  msg.textContent = r.err || '';
 }
 
 /* ---------- detail sheet ---------- */
@@ -425,7 +470,7 @@ function openDetail(id){
   const hrs = (p.hours || []).map(h => '<div class="box"><b>'+esc(h.n)+'</b>'+(h.d ? '<p class="note">'+esc(h.d)+'</p>' : '')+hoursTable(h.s)+'</div>').join('');
   sh.innerHTML =
     '<div class="sheetbar"><button id="close">‹ Back</button><span>'+esc(p.name)+'</span></div>'+gal+
-    '<div class="sec"><h1>'+esc(p.name)+'</h1><div class="note">'+esc(p.kind)+(p.states ? ' · '+esc(p.states.replace(/,/g, ', ')) : '')+(d ? ' · '+d : '')+'</div>'+
+    '<div class="sec"><h1>'+esc(p.name)+'</h1><div class="note">'+esc(siteType(p))+' · '+esc(AGENCY_FULL[agency(p)])+(p.states ? ' · '+esc(p.states.replace(/,/g, ', ')) : '')+(d ? ' · '+d : '')+'</div>'+
     '<div class="row"><a class="btn" href="https://maps.apple.com/?daddr='+p.lat+','+p.lon+'">Directions</a>'+(p.url ? '<a class="btn alt" href="'+esc(p.url)+'" target="_blank" rel="noopener">Official page</a>' : '')+(p.phone ? '<span class="note">'+esc(p.phone)+'</span>' : '')+'</div>'+
     visitBox+
     (p.desc ? '<h2>Overview</h2><p>'+esc(p.desc).replace(/\n+/g, '</p><p>')+'</p>' : '')+
