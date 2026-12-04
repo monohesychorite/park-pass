@@ -21,15 +21,15 @@ header{background:var(--pine);color:#fff;padding:calc(env(safe-area-inset-top) +
 header h1{margin:0;font-size:18px;line-height:1.15;letter-spacing:.2px;text-wrap:balance}
 .brand{display:flex;align-items:center;gap:10px;margin-bottom:6px}.brand svg{flex:none;width:40px;height:40px;border-radius:9px;box-shadow:0 1px 3px rgba(0,0,0,.35)}
 nav{display:flex;gap:4px;overflow-x:auto}
-nav button{flex:1;background:none;border:0;color:#cfe0d6;font:600 14px/1 inherit;padding:12px 6px;border-bottom:3px solid transparent;min-height:44px}
+nav button{flex:1;background:none;border:0;color:#cfe0d6;font-family:inherit;font-size:14px;font-weight:600;line-height:1;padding:12px 6px;border-bottom:3px solid transparent;min-height:44px}
 nav button.on{color:#fff;border-color:var(--sand)}
 main{padding:14px 14px calc(env(safe-area-inset-bottom) + 30px);max-width:760px;margin:0 auto}
 .view{display:none}.view.on{display:block}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.btn{background:var(--pine);color:#fff;border:0;border-radius:10px;padding:11px 16px;font:600 15px inherit;min-height:44px;cursor:pointer}
+.btn{background:var(--pine);color:#fff;border:0;border-radius:10px;padding:11px 16px;font-family:inherit;font-size:15px;font-weight:600;min-height:44px;cursor:pointer}
 .btn.alt{background:var(--card);color:var(--ink);border:1px solid var(--line)}
 .btn.warn{background:#a33b2b}
-select,input,textarea{font:16px inherit;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);min-height:44px}
+select,input,textarea{font-family:inherit;font-size:16px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);min-height:44px}
 textarea{width:100%;min-height:80px}
 .note{color:var(--mute);font-size:14px;margin:8px 0}
 .err{color:#b4412f;font-size:14px;margin:8px 0}
@@ -41,13 +41,13 @@ textarea{width:100%;min-height:80px}
 .item small{color:var(--mute)}
 /*row side*/.side{flex:none;margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;gap:6px}.btns{display:flex;gap:6px}
 .dist{flex:none;text-align:right;white-space:nowrap;font-weight:600}
-.qv{flex:none;width:44px;height:44px;border-radius:50%;border:2px solid var(--line);background:var(--card);color:var(--mute);font:700 20px/1 inherit;cursor:pointer}
-.qv.on{background:var(--ok);border-color:var(--ok);color:#fff}
+.qv{flex:none;width:44px;height:44px;border-radius:50%;border:2px solid var(--line);background:var(--card);color:var(--mute);font-family:inherit;font-size:20px;font-weight:700;line-height:1;cursor:pointer}
+.qv.on{background:var(--ok);border-color:var(--ok);color:#fff}.qv.sure{background:#b4412f;border-color:#b4412f;color:#fff}
 .hk{flex:none;width:44px;height:44px;border-radius:50%;border:2px solid var(--line);background:var(--card);color:var(--pine);display:grid;place-items:center;text-decoration:none}
 @media(prefers-color-scheme:dark){.hk{color:#8fd1aa}}
 .btn.hike{display:inline-flex;align-items:center;gap:6px;text-decoration:none}
 .mk{font-size:12px;font-weight:700;margin-left:6px;color:#c0392b}.mk.w{color:#2a6fdb}
-.seg{display:flex;gap:6px;margin:14px 0 4px}.seg button{flex:1;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 15px inherit}.seg button.on{background:var(--pine);color:#fff;border-color:var(--pine)}
+.seg{display:flex;gap:6px;margin:14px 0 4px}.seg button{flex:1;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-family:inherit;font-size:15px;font-weight:600}.seg button.on{background:var(--pine);color:#fff;border-color:var(--pine)}
 .tog{background:var(--card);color:var(--ink);border:1px solid var(--line)}.tog.on{background:#fdecea;border-color:#c0392b;color:#c0392b}.tog.w.on{background:#e8f0fd;border-color:#2a6fdb;color:#2a6fdb}
 @media(prefers-color-scheme:dark){.tog.on{background:#3a1d1a}.tog.w.on{background:#16263f}}
 .chk{display:flex;align-items:center;gap:8px;font-weight:600;margin:10px 0 0}.chk input{width:22px;height:22px;min-height:0}
@@ -65,7 +65,7 @@ h2{font-size:18px;margin:22px 0 8px}
 #sheet{position:fixed;inset:0;background:var(--bg);z-index:1000;overflow-y:auto;display:none;padding-bottom:calc(env(safe-area-inset-bottom) + 40px)}
 #sheet.on{display:block}
 .sheetbar{position:sticky;top:0;background:var(--pine);color:#fff;padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;display:flex;align-items:center;gap:10px;z-index:2}
-.sheetbar button{background:none;border:0;color:#fff;font:600 16px inherit;min-height:44px;padding:0 6px}
+.sheetbar button{background:none;border:0;color:#fff;font-family:inherit;font-size:16px;font-weight:600;min-height:44px;padding:0 6px}
 .sheetbar span{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gal{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:6px;background:#000}
 .gal figure{margin:0;flex:0 0 100%;scroll-snap-align:start;position:relative}
@@ -355,9 +355,21 @@ function card(p, o){
     (favs[p.id] ? '<span class="mk">♥</span>' : '')+(wants[p.id] ? '<span class="mk w">Want to go</span>' : '')+
     '</div><div class="side"><div class="dist">'+d+'</div><div class="btns">'+
     (p.lat && p.lon ? '<a class="hk" href="'+esc(hikesUrl(p))+'" target="_blank" rel="noopener" aria-label="Hikes nearby on AllTrails">'+HIKER+'</a>' : '')+
-    '<button class="qv'+(v ? ' on' : '')+'" aria-label="'+(v ? 'Visited' : 'Mark visited')+'" data-q="'+esc(p.id)+'">✓</button></div></div></div>';
+    '<button class="qv'+(v ? ' on' : '')+'" aria-label="'+(v ? 'Visited, tap to remove' : 'Mark visited')+'" data-q="'+esc(p.id)+'">✓</button></div></div></div>';
 }
-function bindList(el){ el.onclick = e => { if(e.target.closest('a')) return; const q = e.target.closest('.qv'); if(q && !visits[q.dataset.q]){ quickVisit(q.dataset.q); return; } const it = e.target.closest('.item'); if(it) openDetail(it.dataset.id); }; }
+function bindList(el){ el.onclick = e => {
+  if(e.target.closest('a')) return;
+  const q = e.target.closest('.qv');
+  if(q){
+    const id = q.dataset.q, v = visits[id];
+    if(!v){ quickVisit(id); return; }
+    if(!v.date && !(v.notes || '').trim() || q.dataset.sure){ delete visits[id]; LS.set('visits', visits); refreshViews(); return; }
+    q.dataset.sure = 1; q.classList.add('sure'); q.textContent = '✕'; q.setAttribute('aria-label', 'Tap again to remove visit');
+    setTimeout(() => { if(q.isConnected){ delete q.dataset.sure; q.classList.remove('sure'); q.textContent = '✓'; q.setAttribute('aria-label', 'Visited'); } }, 3000);
+    return;
+  }
+  const it = e.target.closest('.item'); if(it) openDetail(it.dataset.id);
+}; }
 ['#nearList', '#visList'].forEach(s => bindList($(s)));
 bindList($('#searchList'));
 
